@@ -1,0 +1,38 @@
+name: Create Permanent Keystore
+
+on:
+  workflow_dispatch:
+
+jobs:
+  generate-key:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Generate PKCS12 Keystore and Base64
+        run: |
+          keytool -genkeypair -v \
+            -keystore vaultflow.jks \
+            -storetype PKCS12 \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -alias vaultflow_key \
+            -storepass vaultflow2026 \
+            -keypass vaultflow2026 \
+            -dname "CN=VaultFlow, OU=Mobile, O=VaultFlow, L=Bhiwani, ST=Haryana, C=IN"
+
+          base64 -w 0 vaultflow.jks > KEYSTORE_BASE64.txt
+          ls -lh vaultflow.jks KEYSTORE_BASE64.txt
+
+      - name: Upload Base64 Keystore Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vaultflow-keystore-base64
+          path: KEYSTORE_BASE64.txt
+          retention-days: 1
