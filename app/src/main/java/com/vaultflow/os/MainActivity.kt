@@ -33,8 +33,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.FragmentActivity
 import org.json.JSONObject
 import java.io.File
@@ -47,6 +48,7 @@ class MainActivity : FragmentActivity() {
     private var isListening = false
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var pageLoaded = false
+    private var statusBarHeightDp = 28
 
     private val fileChooserLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -93,11 +95,29 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        window.statusBarColor = Color.parseColor("#F7F8FA")
-        WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = true
+        // Edge-to-edge transparent status bar so WebView live gradient flows behind system icons
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = Color.TRANSPARENT
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
 
         webView = WebView(this)
         setContentView(webView)
+
+        ViewCompat.setOnApplyWindowInsetsListener(webView) { v, windowInsets ->
+            val sysBars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime())
+            val bottomInset = maxOf(sysBars.bottom, ime.bottom)
+            v.setPadding(sysBars.left, 0, sysBars.right, bottomInset)
+
+            val density = resources.displayMetrics.density
+            if (sysBars.top > 0) {
+                statusBarHeightDp = (sysBars.top / density + 0.5f).toInt()
+                if (pageLoaded) {
+                    emitJs("document.documentElement.style.setProperty('--sb-h', '${statusBarHeightDp}px');")
+                }
+            }
+            WindowInsetsCompat.CONSUMED
+        }
 
         val settings: WebSettings = webView.settings
         settings.javaScriptEnabled = true
@@ -111,13 +131,14 @@ class MainActivity : FragmentActivity() {
         settings.displayZoomControls = false
 
         webView.overScrollMode = WebView.OVER_SCROLL_NEVER
-        webView.setBackgroundColor(Color.parseColor("#F7F8FA"))
+        webView.setBackgroundColor(Color.parseColor("#F4F5F7"))
         webView.addJavascriptInterface(AndroidBridge(), "AndroidNative")
 
         webView.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 pageLoaded = true
+                emitJs("document.documentElement.style.setProperty('--sb-h', '${statusBarHeightDp}px');")
                 deliverPendingAutoTransactions()
             }
         }
@@ -452,10 +473,10 @@ class MainActivity : FragmentActivity() {
         @JavascriptInterface
         fun setStatusBarStyle(isDark: Boolean) {
             runOnUiThread {
-                val bg = if (isDark) Color.parseColor("#0E1015") else Color.parseColor("#F7F8FA")
-                window.statusBarColor = bg
+                val bg = if (isDark) Color.parseColor("#0D0F14") else Color.parseColor("#F4F5F7")
+                window.statusBarColor = Color.TRANSPARENT
                 webView.setBackgroundColor(bg)
-                WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = !isDark
+                WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
             }
         }
 
