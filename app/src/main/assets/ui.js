@@ -24,7 +24,7 @@
     }
   }
 
-  /* ---------- Vertical Stacked Wallet Cards Deck (Reference Style) ---------- */
+  /* ---------- Reference-Proportioned Stacked Wallet Cards ---------- */
   /* Strictly view-only: switching cards NEVER filters feed or changes default payment account */
   function buildCardDescriptors() {
     var s = VF.state;
@@ -41,9 +41,10 @@
     }
 
     cards.push({
-      tag: 'All Wallets · Net Worth',
+      tag: 'Net Worth · All Wallets',
       name: 'Total Balance',
       balance: totals.total,
+      maskedId: '•••• •••• ••••  NET',
       toneClass: 'card-tone-0',
       meta1Lbl: 'Accounts',
       meta1Val: (s.upiAccounts.length + 1) + ' Active',
@@ -53,10 +54,12 @@
 
     s.upiAccounts.forEach(function (acc, idx) {
       var toneIdx = (idx % 3) + 1;
+      var shortCode = String(acc.name || 'UPI').replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 4) || 'UPI';
       cards.push({
         tag: idx === 0 ? 'Primary UPI Account' : 'UPI / Bank Account',
         name: acc.name,
         balance: acc.balance,
+        maskedId: '•••• •••• ••••  ' + shortCode,
         toneClass: 'card-tone-' + toneIdx,
         meta1Lbl: 'Account',
         meta1Val: acc.name,
@@ -69,6 +72,7 @@
       tag: 'Physical Cash Wallet',
       name: 'Cash in Hand',
       balance: s.cashBalance,
+      maskedId: '•••• •••• ••••  CASH',
       toneClass: 'card-tone-cash',
       meta1Lbl: 'Wallet',
       meta1Val: 'Offline Cash',
@@ -105,13 +109,12 @@
       '<div class="stack-card stack-front ' + cur.toneClass + '">' +
         '<div class="wc-top">' +
           '<span class="wc-tag">' + VF.esc(cur.tag) + '</span>' +
-          '<div class="wc-top-right">' +
-            '<button type="button" class="wc-add-btn" data-add-acc="1" aria-label="Add new account">' + VF.svg('plus') + '</button>' +
-          '</div>' +
+          '<button type="button" class="wc-add-btn" data-add-acc="1" aria-label="Add new account">' + VF.svg('plus') + '</button>' +
         '</div>' +
         '<div class="wc-mid">' +
           '<div class="wc-sub-label">Available Balance</div>' +
           '<div class="wc-balance">' + VF.esc(VF.fmtMasked(cur.balance)) + '</div>' +
+          '<div class="wc-masked-num">' + VF.esc(cur.maskedId) + '</div>' +
         '</div>' +
         '<div class="wc-foot">' +
           '<div class="wc-meta-cols">' +
@@ -141,7 +144,7 @@
     renderCards();
   }
 
-  /* ---------- Tick-Track Monthly Spending Bar (Reference Style + Live Gradient) ---------- */
+  /* ---------- Tick-Track Monthly Spending Bar (Live Gradient) ---------- */
   function renderMonthlyBar() {
     var card = $('spendBarCard');
     if (!card) return;
@@ -173,7 +176,7 @@
       '</div>';
   }
 
-  /* ---------- Reference-Style Clean Flat Transaction List ---------- */
+  /* ---------- Clean Flat Scrollable Transaction List ---------- */
   function getFilteredTransactions() {
     var all = VF.state.transactions || [];
     if (activeFilter === 'all') return all;
@@ -220,7 +223,6 @@
     if (!feed) return;
     var html = [];
 
-    // Inline command output cards
     commandCards.forEach(function (c, idx) {
       html.push(
         '<div class="cmd-card">' +
@@ -785,12 +787,10 @@
       renderCards();
     });
 
-    // Monthly spending bar -> Full Stats modal
     $('spendBarCard').addEventListener('click', function () {
       openStatsModal(false);
     });
 
-    // Filter pills
     $('filterRow').addEventListener('click', function (e) {
       var btn = e.target.closest('.filter-pill');
       if (!btn || btn.id === 'duesQuickBtn') return;
@@ -820,7 +820,6 @@
       openStatsModal(true);
     });
 
-    // Feed clicks
     $('feedList').addEventListener('click', function (e) {
       var closeCard = e.target.closest('[data-close-card]');
       if (closeCard) {
@@ -836,7 +835,6 @@
       }
     });
 
-    // Bottom Input Dock
     $('sendBtn').addEventListener('click', submitCommandInput);
     $('cmdInput').addEventListener('keydown', function (e) {
       if (e.key === 'Enter') {
@@ -870,7 +868,6 @@
       else VF.native.startVoice();
     });
 
-    // Setup Modal
     $('setupAddAccBtn').addEventListener('click', function () { addSetupAccountRow('', 0); });
     $('setupSaveBtn').addEventListener('click', saveSetupModal);
     $('setupCancelBtn').addEventListener('click', function () { $('setupModal').classList.add('hidden'); });
@@ -879,17 +876,14 @@
       $('importFileInput').click();
     });
 
-    // Add Account Modal
     $('addAccSaveBtn').addEventListener('click', saveAddAccount);
     $('addAccCancelBtn').addEventListener('click', function () { $('addAccModal').classList.add('hidden'); });
 
-    // Edit Modal
     $('editType').addEventListener('change', syncEditFriendVisibility);
     $('editSaveBtn').addEventListener('click', saveEditModal);
     $('editDeleteBtn').addEventListener('click', deleteEditModal);
     $('editCancelBtn').addEventListener('click', function () { $('editModal').classList.add('hidden'); });
 
-    // Stats / Dues Modal
     $('statsCloseBtn').addEventListener('click', function () { $('statsModal').classList.add('hidden'); });
     $('statsBody').addEventListener('click', function (e) {
       var btn = e.target.closest('[data-quick-settle]');
@@ -904,7 +898,6 @@
       }
     });
 
-    // Settings Modal
     $('settingsCloseBtn').addEventListener('click', function () { $('settingsModal').classList.add('hidden'); });
 
     $('openNotifBtn').addEventListener('click', function () {
@@ -986,7 +979,6 @@
       VF.toast(e.target.checked ? 'Fingerprint unlock enabled' : 'Fingerprint unlock disabled');
     });
 
-    // Appearance Controls
     $('appThemeSelect').addEventListener('change', function (e) {
       VF.appear.set({ theme: e.target.value });
       renderHeaderControls();
