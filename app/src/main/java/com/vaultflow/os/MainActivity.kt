@@ -92,11 +92,14 @@ class MainActivity : FragmentActivity() {
         val action = pendingCameraAction
         pendingCameraAction = null
         if (granted) {
-            if (action == "enroll") faceAuthManager.startEnroll()
-            else if (action == "verify") faceAuthManager.startVerify()
+            when (action) {
+                "enroll" -> faceAuthManager.startEnroll()
+                "add_look" -> faceAuthManager.startQuickAddLook()
+                "verify" -> faceAuthManager.startVerify()
+            }
         } else {
             emitJs("window.onFaceState && window.onFaceState('failed', 'Camera permission denied');")
-            if (action == "enroll") {
+            if (action == "enroll" || action == "add_look") {
                 emitJs("window.onFaceEnrollComplete && window.onFaceEnrollComplete(false, 'Camera permission denied');")
             }
         }
@@ -129,8 +132,16 @@ class MainActivity : FragmentActivity() {
                     emitJs("window.onFaceState && window.onFaceState(${JSONObject.quote(state)}, ${JSONObject.quote(message)});")
                 }
 
+                override fun onEnrollProgress(step: Int, total: Int, guide: String) {
+                    emitJs("window.onFaceEnrollProgress && window.onFaceEnrollProgress($step, $total, ${JSONObject.quote(guide)});")
+                }
+
                 override fun onEnrollComplete(success: Boolean, message: String) {
                     emitJs("window.onFaceEnrollComplete && window.onFaceEnrollComplete($success, ${JSONObject.quote(message)});")
+                }
+
+                override fun onLowLight(isDark: Boolean) {
+                    emitJs("window.onFaceLowLight && window.onFaceLowLight($isDark);")
                 }
             }
         )
@@ -287,8 +298,11 @@ class MainActivity : FragmentActivity() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
             == PackageManager.PERMISSION_GRANTED
         ) {
-            if (action == "enroll") faceAuthManager.startEnroll()
-            else faceAuthManager.startVerify()
+            when (action) {
+                "enroll" -> faceAuthManager.startEnroll()
+                "add_look" -> faceAuthManager.startQuickAddLook()
+                "verify" -> faceAuthManager.startVerify()
+            }
         } else {
             pendingCameraAction = action
             cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
@@ -385,17 +399,28 @@ class MainActivity : FragmentActivity() {
         }
 
         @JavascriptInterface
+        fun getFaceStats(): String {
+            return faceAuthManager.getStatsJson()
+        }
+
+        @JavascriptInterface
         fun startFaceAuth() {
-            runOnUiThread {
-                requestCameraThen("verify")
-            }
+            runOnUiThread { requestCameraThen("verify") }
         }
 
         @JavascriptInterface
         fun startFaceEnroll() {
-            runOnUiThread {
-                requestCameraThen("enroll")
-            }
+            runOnUiThread { requestCameraThen("enroll") }
+        }
+
+        @JavascriptInterface
+        fun startAddFaceLook() {
+            runOnUiThread { requestCameraThen("add_look") }
+        }
+
+        @JavascriptInterface
+        fun onPinUnlocked(): Boolean {
+            return faceAuthManager.learnFromPinUnlock()
         }
 
         @JavascriptInterface
@@ -406,6 +431,11 @@ class MainActivity : FragmentActivity() {
         @JavascriptInterface
         fun clearFaceData() {
             faceAuthManager.clearFaceData()
+        }
+
+        @JavascriptInterface
+        fun clearLearnedFaces() {
+            faceAuthManager.clearAdaptiveData()
         }
 
         @JavascriptInterface
