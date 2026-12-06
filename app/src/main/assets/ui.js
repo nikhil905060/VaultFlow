@@ -615,9 +615,29 @@
     badge.className = 'status-pill ' + (enabled ? 'ok' : 'warn');
   }
 
+  function refreshFaceSettings() {
+    var badge = $('faceStatusBadge');
+    var clearBtn = $('clearFaceBtn');
+    var enrollBtn = $('enrollFaceBtn');
+    var enrolled = VF.lock.isFaceEnrolled();
+
+    if (badge) {
+      badge.textContent = enrolled ? 'Active' : 'Not Set Up';
+      badge.className = 'status-pill ' + (enrolled ? 'ok' : 'warn');
+    }
+    if (enrollBtn) {
+      enrollBtn.textContent = enrolled ? 'Re-scan Face ID' : 'Register Face ID';
+    }
+    if (clearBtn) {
+      clearBtn.classList.toggle('hidden', !enrolled);
+    }
+    var toggle = $('faceToggle');
+    if (toggle) toggle.checked = VF.lock.isFaceEnabled();
+  }
+
   function openSettingsModal() {
     refreshNotifBadge();
-    $('bioToggle').checked = VF.lock.isBioEnabled();
+    refreshFaceSettings();
     $('pinNewInput').value = '';
     $('appThemeSelect').value = VF.prefs.theme;
     $('appFontSelect').value = VF.prefs.font;
@@ -710,6 +730,8 @@
 
   window.onNativeResume = function () {
     refreshNotifBadge();
+    refreshFaceSettings();
+    if (VF.lock && VF.lock.onResume) VF.lock.onResume();
     var pending = VF.native.drainAutoQueue();
     if (pending && pending !== '[]') {
       window.onAutoTransactions(pending);
@@ -717,6 +739,10 @@
   };
 
   window.handleAndroidBack = function () {
+    if (VF.lock && VF.lock.isEnrolling && VF.lock.isEnrolling()) {
+      VF.lock.cancelEnroll();
+      return true;
+    }
     var modals = ['editModal', 'addAccModal', 'statsModal', 'settingsModal', 'setupModal'];
     for (var i = 0; i < modals.length; i++) {
       var el = $(modals[i]);
@@ -747,7 +773,7 @@
 
     $('settingsBtn').addEventListener('click', openSettingsModal);
 
-    // Stacked Card Deck: tap peeking edge, tap card to cycle, or swipe left/right
+    // Stacked Card Deck: swipe left/right or tap to cycle
     var track = $('cardTrack');
     var touchStartX = 0;
     var touchStartY = 0;
@@ -964,6 +990,22 @@
       }
     });
 
+    // Face Recognition & PIN Controls
+    $('enrollFaceBtn').addEventListener('click', function () {
+      VF.lock.startEnroll();
+    });
+
+    $('clearFaceBtn').addEventListener('click', function () {
+      VF.lock.clearFace();
+      refreshFaceSettings();
+      VF.toast('Face data removed');
+    });
+
+    $('faceToggle').addEventListener('change', function (e) {
+      VF.lock.setFaceEnabled(e.target.checked);
+      VF.toast(e.target.checked ? 'Auto Face Scan enabled' : 'Auto Face Scan disabled');
+    });
+
     $('savePinBtn').addEventListener('click', function () {
       var pin = $('pinNewInput').value.trim();
       if (VF.lock.setPin(pin)) {
@@ -974,11 +1016,7 @@
       }
     });
 
-    $('bioToggle').addEventListener('change', function (e) {
-      VF.lock.setBioEnabled(e.target.checked);
-      VF.toast(e.target.checked ? 'Fingerprint unlock enabled' : 'Fingerprint unlock disabled');
-    });
-
+    // Appearance Controls
     $('appThemeSelect').addEventListener('change', function (e) {
       VF.appear.set({ theme: e.target.value });
       renderHeaderControls();
@@ -1020,7 +1058,8 @@
     renderAll: renderAll,
     openSetupModal: openSetupModal,
     openEditModal: openEditModal,
-    openStatsModal: openStatsModal
+    openStatsModal: openStatsModal,
+    refreshFaceSettings: refreshFaceSettings
   };
 
   /* ---------- App Boot ---------- */
