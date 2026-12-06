@@ -1,221 +1,18 @@
 /* ============================================================================
-   1. INDEPENDENT INSTANT APP LOCK (5-Angle 3D Wireframe Face ID + 4-Digit PIN)
+   1. INDEPENDENT INSTANT APP LOCK (Hardware Fingerprint + 4-Digit PIN)
    Runs first & independently so UI bugs can never freeze the lock screen.
    ============================================================================ */
 (function initIndependentLock() {
   var PIN_KEY = 'vf_pin_v1';
   var CUSTOM_FLAG = 'vf_pin_custom_v1';
-  var FACE_KEY = 'vf_face_enabled_v1';
+  var BIO_KEY = 'vf_bio_enabled_v1';
   var DEFAULT_PIN = '0000';
-  var RING_CIRCUMFERENCE = 641;
 
   var entered = '';
   var locked = true;
-  var enrollMode = false;
-  var enrollType = 'full'; // 'full' | 'add_look'
-  var currentEnrollStep = 0;
   var suppressUntil = 0;
-  var faceVisualState = 'idle'; // 'idle' | 'scanning' | 'enrolling' | 'matched' | 'failed'
-  var animRaf = 0;
-  var animRunning = false;
+  var lastBioPromptMs = 0;
 
-  /* ---------- 3D Wireframe Face Mesh Renderer (Pure Black + Cyan/Violet) ---------- */
-  var meshNodes = [
-    // Forehead & Crown
-    [0, -0.94, 0.22], [-0.26, -0.90, 0.16], [0.26, -0.90, 0.16],
-    [-0.50, -0.76, 0.04], [0.50, -0.76, 0.04],
-    [0, -0.74, 0.42], [-0.30, -0.68, 0.34], [0.30, -0.68, 0.34],
-    [-0.58, -0.52, 0.14], [0.58, -0.52, 0.14],
-    // Brow Ridge
-    [0, -0.46, 0.56], [-0.24, -0.44, 0.52], [0.24, -0.44, 0.52],
-    [-0.48, -0.38, 0.36], [0.48, -0.38, 0.36],
-    [-0.66, -0.24, 0.06], [0.66, -0.24, 0.06],
-    // Eye Sockets
-    [-0.32, -0.26, 0.44], [-0.16, -0.24, 0.46], [-0.46, -0.22, 0.34],
-    [0.32, -0.26, 0.44], [0.16, -0.24, 0.46], [0.46, -0.22, 0.34],
-    [-0.30, -0.14, 0.46], [0.30, -0.14, 0.46],
-    // Nose Bridge, Tip & Wings
-    [0, -0.24, 0.62], [0, -0.02, 0.78], [0, 0.12, 0.86],
-    [-0.14, 0.12, 0.68], [0.14, 0.12, 0.68],
-    [0, 0.22, 0.72],
-    // Cheekbones & Ears
-    [-0.48, 0.02, 0.42], [0.48, 0.02, 0.42],
-    [-0.68, 0.04, 0.08], [0.68, 0.04, 0.08],
-    [-0.78, -0.04, -0.12], [0.78, -0.04, -0.12],
-    [-0.74, 0.18, -0.10], [0.74, 0.18, -0.10],
-    // Upper/Lower Lip & Mouth
-    [0, 0.36, 0.70], [-0.22, 0.40, 0.58], [0.22, 0.40, 0.58],
-    [0, 0.46, 0.68], [0, 0.56, 0.64],
-    // Jawline & Chin
-    [-0.56, 0.34, 0.24], [0.56, 0.34, 0.24],
-    [-0.42, 0.62, 0.34], [0.42, 0.62, 0.34],
-    [-0.22, 0.80, 0.46], [0.22, 0.80, 0.46],
-    [0, 0.90, 0.52]
-  ];
-
-  var meshEdges = [];
-  (function buildFaceTopology() {
-    var n = meshNodes.length;
-    for (var i = 0; i < n; i++) {
-      var dists = [];
-      for (var j = 0; j < n; j++) {
-        if (i === j) continue;
-        var dx = meshNodes[i][0] - meshNodes[j][0];
-        var dy = meshNodes[i][1] - meshNodes[j][1];
-        var dz = meshNodes[i][2] - meshNodes[j][2];
-        var d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        if (d < 0.43) dists.push([j, d]);
-      }
-      dists.sort(function (a, b) { return a[1] - b[1]; });
-      var limit = Math.min(dists.length, 4);
-      for (var k = 0; k < limit; k++) {
-        var a = Math.min(i, dists[k][0]);
-        var b = Math.max(i, dists[k][0]);
-        var key = a + '_' + b;
-        if (!meshEdges[key]) {
-          meshEdges[key] = true;
-          meshEdges.push([a, b]);
-        }
-      }
-    }
-  })();
-
-  var smoothRotY = 0;
-  var smoothRotX = 0;
-
-  function startMeshLoop() {
-    if (animRunning) return;
-    var canvas = document.getElementById('faceMeshCanvas');
-    if (!canvas) return;
-    var ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    animRunning = true;
-    var startT = performance.now();
-
-    function frame(now) {
-      if (!animRunning) return;
-      var t = (now - startT) * 0.001;
-      var w = canvas.width;
-      var h = canvas.height;
-      ctx.clearRect(0, 0, w, h);
-
-      var cx = w * 0.5;
-      var cy = h * 0.51;
-      var scale = Math.min(w, h) * 0.42;
-
-      var speed = (faceVisualState === 'scanning' || faceVisualState === 'enrolling') ? 1.55 : 0.75;
-      var targetY = Math.sin(t * speed) * 0.34;
-      var targetX = Math.sin(t * 0.6) * 0.06;
-
-      // Visually guide head direction during 5-angle 3D enrollment
-      if (enrollMode && enrollType === 'full' && faceVisualState === 'enrolling') {
-        if (currentEnrollStep === 0) { targetY = Math.sin(t * 1.4) * 0.08; targetX = 0; }
-        else if (currentEnrollStep === 1) { targetY = -0.44 + Math.sin(t * 2.2) * 0.06; targetX = 0; }
-        else if (currentEnrollStep === 2) { targetY = 0.44 + Math.sin(t * 2.2) * 0.06; targetX = 0; }
-        else if (currentEnrollStep === 3) { targetY = 0; targetX = -0.32 + Math.sin(t * 2.2) * 0.05; }
-        else if (currentEnrollStep === 4) { targetY = 0; targetX = 0.32 + Math.sin(t * 2.2) * 0.05; }
-      }
-
-      smoothRotY += (targetY - smoothRotY) * 0.12;
-      smoothRotX += (targetX - smoothRotX) * 0.12;
-
-      var cosY = Math.cos(smoothRotY), sinY = Math.sin(smoothRotY);
-      var cosX = Math.cos(smoothRotX), sinX = Math.sin(smoothRotX);
-      var scanY = -1.05 + ((t * (speed * 0.85)) % 2.1);
-
-      var proj = new Array(meshNodes.length);
-      for (var i = 0; i < meshNodes.length; i++) {
-        var p = meshNodes[i];
-        var x1 = p[0] * cosY + p[2] * sinY;
-        var z1 = -p[0] * sinY + p[2] * cosY;
-        var y2 = p[1] * cosX - z1 * sinX;
-        var z2 = p[1] * sinX + z1 * cosX;
-
-        var persp = 2.55 / (2.55 - z2 * 0.72);
-        proj[i] = {
-          x: cx + x1 * scale * persp,
-          y: cy + y2 * scale * persp,
-          z: z2,
-          ny: p[1],
-          persp: persp
-        };
-      }
-
-      var cPrimary = [34, 211, 238];   // Cyan
-      var cSecondary = [139, 92, 246]; // Violet
-      if (faceVisualState === 'matched') {
-        cPrimary = [52, 211, 153];
-        cSecondary = [16, 185, 129];
-      } else if (faceVisualState === 'failed') {
-        cPrimary = [248, 113, 113];
-        cSecondary = [239, 68, 68];
-      }
-
-      var isActiveScan = (faceVisualState === 'scanning' || faceVisualState === 'enrolling');
-
-      ctx.lineWidth = 1.15;
-      for (var e = 0; e < meshEdges.length; e++) {
-        var pa = proj[meshEdges[e][0]];
-        var pb = proj[meshEdges[e][1]];
-        var avgZ = (pa.z + pb.z) * 0.5;
-        var depthAlpha = Math.max(0.14, Math.min(0.88, (avgZ + 0.7) * 0.62));
-        var midNy = (pa.ny + pb.ny) * 0.5;
-        var scanBoost = isActiveScan ? Math.max(0, 1 - Math.abs(midNy - scanY) * 3.8) * 0.55 : 0;
-
-        var mix = (e % 3 === 0) ? 0.65 : 0.15;
-        var r = Math.round(cPrimary[0] * (1 - mix) + cSecondary[0] * mix);
-        var g = Math.round(cPrimary[1] * (1 - mix) + cSecondary[1] * mix);
-        var b = Math.round(cPrimary[2] * (1 - mix) + cSecondary[2] * mix);
-
-        ctx.strokeStyle = 'rgba(' + r + ',' + g + ',' + b + ',' + Math.min(1, depthAlpha + scanBoost).toFixed(3) + ')';
-        ctx.beginPath();
-        ctx.moveTo(pa.x, pa.y);
-        ctx.lineTo(pb.x, pb.y);
-        ctx.stroke();
-      }
-
-      for (var v = 0; v < proj.length; v++) {
-        var pt = proj[v];
-        var vAlpha = Math.max(0.25, Math.min(1, (pt.z + 0.75) * 0.75));
-        var vScan = isActiveScan ? Math.max(0, 1 - Math.abs(pt.ny - scanY) * 4.2) : 0;
-        var rad = (1.5 + vScan * 1.9) * pt.persp;
-
-        ctx.fillStyle = vScan > 0.3
-          ? 'rgba(255,255,255,' + Math.min(1, 0.75 + vScan * 0.25).toFixed(3) + ')'
-          : 'rgba(' + cPrimary[0] + ',' + cPrimary[1] + ',' + cPrimary[2] + ',' + vAlpha.toFixed(3) + ')';
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      if (isActiveScan) {
-        var lineY = cy + scanY * scale * 0.92;
-        var grad = ctx.createLinearGradient(cx - scale * 0.85, lineY, cx + scale * 0.85, lineY);
-        grad.addColorStop(0, 'rgba(34,211,238,0)');
-        grad.addColorStop(0.5, 'rgba(56,189,248,0.75)');
-        grad.addColorStop(1, 'rgba(168,85,247,0)');
-        ctx.strokeStyle = grad;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(cx - scale * 0.85, lineY);
-        ctx.lineTo(cx + scale * 0.85, lineY);
-        ctx.stroke();
-      }
-
-      animRaf = requestAnimationFrame(frame);
-    }
-
-    animRaf = requestAnimationFrame(frame);
-  }
-
-  function stopMeshLoop() {
-    animRunning = false;
-    if (animRaf) cancelAnimationFrame(animRaf);
-    animRaf = 0;
-  }
-
-  /* ---------- PIN & Face Auth Helpers ---------- */
   function getSavedPin() {
     try {
       var p = localStorage.getItem(PIN_KEY);
@@ -228,66 +25,32 @@
     try { return localStorage.getItem(CUSTOM_FLAG) === '1'; } catch (_) { return false; }
   }
 
-  function isFaceEnabled() {
+  function isBioEnabled() {
     try {
-      var v = localStorage.getItem(FACE_KEY);
+      var v = localStorage.getItem(BIO_KEY);
       return v === null ? true : v === '1';
     } catch (_) {
       return true;
     }
   }
 
-  function isFaceEnrolled() {
+  function canUseBioHardware() {
     try {
-      return !!(window.AndroidNative && typeof window.AndroidNative.isFaceEnrolled === 'function' && window.AndroidNative.isFaceEnrolled());
+      return !!(window.AndroidNative && typeof window.AndroidNative.canUseBiometric === 'function' && window.AndroidNative.canUseBiometric());
     } catch (_) {
       return false;
-    }
-  }
-
-  function getFaceStats() {
-    try {
-      if (window.AndroidNative && typeof window.AndroidNative.getFaceStats === 'function') {
-        return JSON.parse(window.AndroidNative.getFaceStats());
-      }
-    } catch (_) {}
-    return { enrolled: isFaceEnrolled(), baseCount: 0, learnedCount: 0 };
-  }
-
-  function stopNativeFace() {
-    try {
-      if (window.AndroidNative && window.AndroidNative.stopFaceAuth) {
-        window.AndroidNative.stopFaceAuth();
-      }
-    } catch (_) {}
-    setLowLightUi(false);
-  }
-
-  function setLowLightUi(isDark) {
-    var screen = document.getElementById('lockScreen');
-    if (screen) screen.classList.toggle('low-light-boost', !!isDark);
-  }
-
-  function updateEnrollRing(step, total) {
-    currentEnrollStep = step;
-    var prog = document.getElementById('enrollRingProg');
-    if (prog && total > 0) {
-      var ratio = Math.max(0, Math.min(1, step / total));
-      prog.style.strokeDashoffset = String(Math.round(RING_CIRCUMFERENCE * (1 - ratio)));
-    }
-    var pills = document.querySelectorAll('#enrollStepsBar .e-step');
-    for (var i = 0; i < pills.length; i++) {
-      pills[i].classList.remove('active', 'done');
-      if (i < step) pills[i].classList.add('done');
-      else if (i === step && step < total) pills[i].classList.add('active');
     }
   }
 
   function renderDots() {
     var dots = document.querySelectorAll('#pinDots .pin-dot');
     for (var i = 0; i < dots.length; i++) {
-      if (i < entered.length) dots[i].classList.add('filled');
-      else dots[i].classList.remove('filled');
+      dots[i].classList.remove('filled', 'current');
+      if (i < entered.length) {
+        dots[i].classList.add('filled');
+      } else if (i === entered.length) {
+        dots[i].classList.add('current');
+      }
     }
   }
 
@@ -296,181 +59,96 @@
     if (el) el.textContent = msg || '';
   }
 
-  function setFaceUi(state, hintText) {
-    faceVisualState = state || 'idle';
-    var stage = document.getElementById('faceMeshTrigger');
-    var pill = document.getElementById('faceStatusPill');
-    var hint = document.getElementById('lockHint');
-
-    if (stage) {
-      stage.classList.remove('state-scanning', 'state-enrolling', 'state-matched', 'state-failed');
-      if (state === 'scanning') stage.classList.add('state-scanning');
-      else if (state === 'enrolling') stage.classList.add('state-enrolling');
-      else if (state === 'matched') stage.classList.add('state-matched');
-      else if (state === 'failed') stage.classList.add('state-failed');
-    }
-
-    if (pill) {
-      pill.classList.remove('ok', 'err');
-      if (state === 'scanning') pill.textContent = 'SCANNING FACE';
-      else if (state === 'enrolling') pill.textContent = enrollType === 'full' ? '3D FACE SCAN' : 'LEARNING LOOK';
-      else if (state === 'matched') { pill.textContent = 'VERIFIED'; pill.classList.add('ok'); }
-      else if (state === 'failed') { pill.textContent = 'TAP TO RETRY'; pill.classList.add('err'); }
-      else if (state === 'unenrolled') pill.textContent = 'PIN ONLY';
-      else pill.textContent = isFaceEnrolled() ? '3D FACE READY' : '3D FACE ID';
-    }
-
-    if (hint && typeof hintText === 'string' && hintText.length > 0) {
-      hint.textContent = hintText;
-    }
+  function shakeDots() {
+    var wrap = document.getElementById('pinDots');
+    if (!wrap) return;
+    wrap.classList.remove('shake');
+    void wrap.offsetWidth;
+    wrap.classList.add('shake');
+    setTimeout(function () {
+      wrap.classList.remove('shake');
+    }, 420);
   }
 
-  function updateDefaultHint() {
-    var title = document.getElementById('lockTitle');
-    var hint = document.getElementById('lockHint');
-    if (title) {
-      if (enrollMode) title.textContent = enrollType === 'full' ? '3D Face ID Setup' : 'Add Current Look';
-      else title.textContent = 'VaultFlow Locked';
-    }
-    if (!hint) return;
-    if (enrollMode) {
-      hint.textContent = enrollType === 'full'
-        ? 'Step 1/5: Look straight at camera'
-        : 'Look at camera to learn this lighting or look';
-    } else if (isFaceEnrolled() && isFaceEnabled()) {
-      hint.textContent = 'Look at camera or enter 4-digit PIN';
-    } else {
-      hint.textContent = hasCustomPin() ? 'Enter 4-digit PIN' : 'Default PIN: 0000 (change in Settings)';
-    }
+  function updateBioButtonState() {
+    var btn = document.getElementById('bioUnlockBtn');
+    if (!btn) return;
+    var ready = isBioEnabled() && canUseBioHardware();
+    btn.classList.toggle('disabled', !ready);
   }
 
   function unlockSuccess() {
-    stopNativeFace();
     locked = false;
-    enrollMode = false;
     entered = '';
     setPinError('');
     renderDots();
-    stopMeshLoop();
     var screen = document.getElementById('lockScreen');
-    if (screen) {
-      screen.classList.remove('enroll-mode', 'low-light-boost');
-      screen.classList.add('hidden');
-    }
-    var cancelWrap = document.getElementById('enrollCancelWrap');
-    if (cancelWrap) cancelWrap.classList.add('hidden');
-    var stepsBar = document.getElementById('enrollStepsBar');
-    if (stepsBar) stepsBar.classList.add('hidden');
+    if (screen) screen.classList.add('hidden');
   }
 
-  function triggerFaceScan() {
-    if (!locked || enrollMode) return;
-    if (!isFaceEnrolled()) {
-      setFaceUi('unenrolled', 'Set up 3D Face ID in Settings → Security');
+  function triggerBiometric(isManualTap) {
+    if (!locked) return;
+    if (!isBioEnabled()) {
+      if (isManualTap) setPinError('Fingerprint unlock is turned off in Settings');
       return;
     }
+    if (!canUseBioHardware()) {
+      if (isManualTap) setPinError('Fingerprint sensor unavailable on this device');
+      return;
+    }
+    var now = Date.now();
+    if (!isManualTap && (now - lastBioPromptMs) < 1400) return;
+    lastBioPromptMs = now;
+
     try {
-      if (window.AndroidNative && window.AndroidNative.startFaceAuth) {
-        suppressUntil = Date.now() + 14000;
-        setFaceUi('scanning', 'Scanning face...');
-        window.AndroidNative.startFaceAuth();
+      if (window.AndroidNative && window.AndroidNative.authenticateBiometric) {
+        suppressUntil = Date.now() + 8000;
+        window.AndroidNative.authenticateBiometric();
       }
     } catch (_) {}
   }
 
-  function lockNow(autoStartFace) {
-    enrollMode = false;
+  function lockNow(autoPromptBio) {
     locked = true;
     entered = '';
     setPinError('');
     renderDots();
-    setLowLightUi(false);
+    updateBioButtonState();
 
     var screen = document.getElementById('lockScreen');
-    var cancelWrap = document.getElementById('enrollCancelWrap');
-    var stepsBar = document.getElementById('enrollStepsBar');
-    if (screen) {
-      screen.classList.remove('enroll-mode');
-      screen.classList.remove('hidden');
-    }
-    if (cancelWrap) cancelWrap.classList.add('hidden');
-    if (stepsBar) stepsBar.classList.add('hidden');
+    if (screen) screen.classList.remove('hidden');
 
-    var faceBtn = document.getElementById('faceScanBtn');
-    if (faceBtn) {
-      faceBtn.style.opacity = isFaceEnrolled() ? '1' : '0.42';
-    }
-
-    setFaceUi('idle', '');
-    updateDefaultHint();
-    startMeshLoop();
-
-    if (autoStartFace && isFaceEnabled() && isFaceEnrolled()) {
-      setTimeout(triggerFaceScan, 180);
+    if (autoPromptBio && isBioEnabled() && canUseBioHardware()) {
+      setTimeout(function () {
+        triggerBiometric(false);
+      }, 200);
     }
   }
 
-  function openEnrollOverlay(mode) {
-    if (!window.AndroidNative) {
-      if (window.VF && window.VF.toast) window.VF.toast('Face setup works inside the Android app', true);
-      return;
-    }
-    enrollMode = true;
-    enrollType = mode === 'add_look' ? 'add_look' : 'full';
-    currentEnrollStep = 0;
-    suppressUntil = Date.now() + 45000;
-
-    var screen = document.getElementById('lockScreen');
-    var cancelWrap = document.getElementById('enrollCancelWrap');
-    var stepsBar = document.getElementById('enrollStepsBar');
-    if (screen) {
-      screen.classList.add('enroll-mode');
-      screen.classList.remove('hidden');
-    }
-    if (cancelWrap) cancelWrap.classList.remove('hidden');
-    if (stepsBar) stepsBar.classList.toggle('hidden', enrollType !== 'full');
-
-    updateEnrollRing(0, enrollType === 'full' ? 5 : 1);
-    updateDefaultHint();
-    setFaceUi('enrolling', enrollType === 'full' ? 'Step 1/5: Look straight ahead' : 'Hold steady to save current look...');
-    startMeshLoop();
-
-    try {
-      if (enrollType === 'add_look' && window.AndroidNative.startAddFaceLook) {
-        window.AndroidNative.startAddFaceLook();
-      } else if (window.AndroidNative.startFaceEnroll) {
-        window.AndroidNative.startFaceEnroll();
-      }
-    } catch (_) {}
-  }
-
-  function finishEnrollOverlay() {
-    stopNativeFace();
-    enrollMode = false;
-    var stepsBar = document.getElementById('enrollStepsBar');
-    if (stepsBar) stepsBar.classList.add('hidden');
-    if (!locked) {
-      stopMeshLoop();
-      var screen = document.getElementById('lockScreen');
-      var cancelWrap = document.getElementById('enrollCancelWrap');
-      if (screen) {
-        screen.classList.remove('enroll-mode', 'low-light-boost');
-        screen.classList.add('hidden');
-      }
-      if (cancelWrap) cancelWrap.classList.add('hidden');
+  function showPinHelp() {
+    if (!hasCustomPin()) {
+      setPinError('Default PIN is 0000 (change anytime in Settings)');
+    } else if (isBioEnabled() && canUseBioHardware()) {
+      setPinError('Tap Fingerprint icon to unlock, then set a new PIN in Settings');
     } else {
-      lockNow(false);
+      setPinError('Enter your 4-digit PIN (or command "pin 1234" once unlocked)');
     }
   }
 
-  function handleKey(k) {
-    if (!locked || enrollMode) return;
+  function handleKey(k, btnEl) {
+    if (!locked) return;
+
+    if (btnEl) {
+      btnEl.classList.add('pressed');
+      setTimeout(function () { btnEl.classList.remove('pressed'); }, 140);
+    }
+
     try {
       if (window.AndroidNative && window.AndroidNative.vibrate) window.AndroidNative.vibrate(10);
     } catch (_) {}
 
-    if (k === 'face') {
-      triggerFaceScan();
+    if (k === 'bio') {
+      triggerBiometric(true);
       return;
     }
     if (k === 'del') {
@@ -485,82 +163,26 @@
       renderDots();
       if (entered.length === 4) {
         if (entered === getSavedPin()) {
-          // Teach adaptive face memory safely if user just unlocked via PIN in a new lighting/look
-          var learned = false;
-          try {
-            if (window.AndroidNative && window.AndroidNative.onPinUnlocked) {
-              learned = !!window.AndroidNative.onPinUnlocked();
-            }
-          } catch (_) {}
-          setFaceUi('matched', learned ? 'PIN Verified · Face Adapted' : 'PIN Verified');
-          setTimeout(function () {
-            unlockSuccess();
-            if (learned && window.VF && window.VF.toast) {
-              window.VF.toast('Face ID learned this lighting/look');
-            }
-          }, 240);
+          try { if (window.AndroidNative && window.AndroidNative.vibrate) window.AndroidNative.vibrate(16); } catch (_) {}
+          setTimeout(unlockSuccess, 120);
         } else {
+          try { if (window.AndroidNative && window.AndroidNative.vibrate) window.AndroidNative.vibrate(32); } catch (_) {}
           setPinError('Incorrect PIN');
-          setFaceUi('failed', 'Incorrect PIN — try again');
+          shakeDots();
           entered = '';
-          setTimeout(renderDots, 180);
+          setTimeout(renderDots, 200);
         }
       }
     }
   }
 
-  /* ---------- Native Face Callbacks ---------- */
-  window.onFaceLowLight = function (isDark) {
-    setLowLightUi(isDark);
-  };
-
-  window.onFaceEnrollProgress = function (step, total, guide) {
-    updateEnrollRing(step, total);
-    try { if (step > 0 && window.AndroidNative && window.AndroidNative.vibrate) window.AndroidNative.vibrate(14); } catch (_) {}
-    if (guide) {
-      var hint = document.getElementById('lockHint');
-      if (hint) hint.textContent = guide;
-    }
-  };
-
-  window.onFaceState = function (state, msg) {
-    if (state === 'matched') {
-      setFaceUi('matched', msg || 'Face Verified');
-      try { if (window.AndroidNative && window.AndroidNative.vibrate) window.AndroidNative.vibrate(18); } catch (_) {}
-      if (!enrollMode && locked) {
-        setTimeout(unlockSuccess, 340);
-      }
-      return;
-    }
-    if (state === 'failed') {
-      setFaceUi('failed', msg || 'Face not matched');
-      try { if (window.AndroidNative && window.AndroidNative.vibrate) window.AndroidNative.vibrate(32); } catch (_) {}
-      return;
-    }
-    setFaceUi(state, msg);
-  };
-
-  window.onFaceEnrollComplete = function (success, msg) {
-    if (success) {
-      localStorage.setItem(FACE_KEY, '1');
-      setFaceUi('matched', msg || '3D Face ID Saved');
-      setTimeout(function () {
-        finishEnrollOverlay();
-        if (window.VF && window.VF.ui && window.VF.ui.refreshFaceSettings) {
-          window.VF.ui.refreshFaceSettings();
-        }
-        if (window.VF && window.VF.toast) {
-          window.VF.toast(msg || '3D Face ID saved');
-        }
-      }, 720);
-    } else {
-      setFaceUi('failed', msg || 'Setup failed');
-      setTimeout(function () {
-        finishEnrollOverlay();
-        if (window.VF && window.VF.toast) {
-          window.VF.toast(msg || 'Face setup cancelled', true);
-        }
-      }, 900);
+  /* ---------- Native BiometricPrompt Callback ---------- */
+  window.onBiometricResult = function (ok, msg) {
+    if (ok) {
+      try { if (window.AndroidNative && window.AndroidNative.vibrate) window.AndroidNative.vibrate(16); } catch (_) {}
+      unlockSuccess();
+    } else if (msg && !/cancel|pin|negative|user/i.test(String(msg))) {
+      setPinError(String(msg));
     }
   };
 
@@ -570,23 +192,15 @@
       pad.addEventListener('click', function (e) {
         var btn = e.target.closest('[data-k]');
         if (!btn) return;
-        handleKey(btn.getAttribute('data-k'));
+        handleKey(btn.getAttribute('data-k'), btn);
       });
     }
 
-    var meshTrigger = document.getElementById('faceMeshTrigger');
-    if (meshTrigger) {
-      meshTrigger.addEventListener('click', function () {
-        if (!enrollMode && locked) triggerFaceScan();
-      });
-    }
+    var helpBtn = document.getElementById('lockHelpBtn');
+    if (helpBtn) helpBtn.addEventListener('click', showPinHelp);
 
-    var cancelBtn = document.getElementById('enrollCancelBtn');
-    if (cancelBtn) {
-      cancelBtn.addEventListener('click', function () {
-        finishEnrollOverlay();
-      });
-    }
+    var hintBtn = document.getElementById('pinHintBtn');
+    if (hintBtn) hintBtn.addEventListener('click', showPinHelp);
 
     lockNow(true);
   }
@@ -599,20 +213,18 @@
 
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) {
-      stopNativeFace();
-      if (enrollMode || Date.now() < suppressUntil) return;
+      if (Date.now() < suppressUntil) return;
       lockNow(false);
-    } else if (locked && !enrollMode) {
-      startMeshLoop();
-      if (isFaceEnabled() && isFaceEnrolled()) {
-        setTimeout(triggerFaceScan, 200);
+    } else if (locked) {
+      updateBioButtonState();
+      if (isBioEnabled() && canUseBioHardware()) {
+        setTimeout(function () { triggerBiometric(false); }, 220);
       }
     }
   });
 
   window.addEventListener('pagehide', function () {
-    stopNativeFace();
-    if (enrollMode || Date.now() < suppressUntil) return;
+    if (Date.now() < suppressUntil) return;
     lockNow(false);
   });
 
@@ -621,30 +233,22 @@
     lock: function () { lockNow(false); },
     unlock: unlockSuccess,
     isLocked: function () { return locked; },
-    isEnrolling: function () { return enrollMode; },
-    cancelEnroll: finishEnrollOverlay,
-    startEnroll: function () { openEnrollOverlay('full'); },
-    startAddLook: function () { openEnrollOverlay('add_look'); },
-    triggerFaceScan: triggerFaceScan,
-    isFaceEnrolled: isFaceEnrolled,
-    getStats: getFaceStats,
-    clearFace: function () {
-      try { if (window.AndroidNative && window.AndroidNative.clearFaceData) window.AndroidNative.clearFaceData(); } catch (_) {}
+    canUseBio: canUseBioHardware,
+    isBioEnabled: isBioEnabled,
+    setBioEnabled: function (val) {
+      localStorage.setItem(BIO_KEY, val ? '1' : '0');
+      updateBioButtonState();
     },
     setPin: function (newPin) {
       if (!/^\d{4}$/.test(String(newPin))) return false;
       localStorage.setItem(PIN_KEY, String(newPin));
       localStorage.setItem(CUSTOM_FLAG, '1');
-      updateDefaultHint();
       return true;
     },
-    isFaceEnabled: isFaceEnabled,
-    setFaceEnabled: function (val) {
-      localStorage.setItem(FACE_KEY, val ? '1' : '0');
-    },
     onResume: function () {
-      if (locked && !enrollMode && isFaceEnabled() && isFaceEnrolled()) {
-        setTimeout(triggerFaceScan, 220);
+      updateBioButtonState();
+      if (locked && isBioEnabled() && canUseBioHardware()) {
+        setTimeout(function () { triggerBiometric(false); }, 240);
       }
     },
     suppressBriefly: function (ms) {
