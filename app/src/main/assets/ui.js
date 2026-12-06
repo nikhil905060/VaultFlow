@@ -615,40 +615,33 @@
     badge.className = 'status-pill ' + (enabled ? 'ok' : 'warn');
   }
 
-  function refreshFaceSettings() {
-    var stats = VF.lock.getStats();
-    var enrolled = !!stats.enrolled;
-    var badge = $('faceStatusBadge');
-    var meta = $('faceLearnedMeta');
-    var enrollBtn = $('enrollFaceBtn');
-    var addLookBtn = $('addFaceLookBtn');
-    var clearBtn = $('clearFaceBtn');
+  function refreshBioSettings() {
+    var badge = $('bioStatusBadge');
+    var toggle = $('bioToggle');
+    var hwReady = VF.lock.canUseBio();
+    var enabled = VF.lock.isBioEnabled();
 
     if (badge) {
-      badge.textContent = enrolled ? 'Active' : 'Not Set Up';
-      badge.className = 'status-pill ' + (enrolled ? 'ok' : 'warn');
+      if (!hwReady) {
+        badge.textContent = 'Unavailable';
+        badge.className = 'status-pill warn';
+      } else if (enabled) {
+        badge.textContent = 'Active';
+        badge.className = 'status-pill ok';
+      } else {
+        badge.textContent = 'PIN Only';
+        badge.className = 'status-pill';
+      }
     }
-    if (meta) {
-      meta.textContent = enrolled
-        ? ('Base: ' + (stats.baseCount || 5) + ' angles · Learned: ' + (stats.learnedCount || 0) + '/14 looks. Adapts automatically to beard, tan & lighting.')
-        : '5-angle offline Face ID adapts automatically to beard, lighting, and skin tone changes. 4-digit PIN works anytime.';
+    if (toggle) {
+      toggle.checked = enabled;
+      toggle.disabled = !hwReady;
     }
-    if (enrollBtn) {
-      enrollBtn.textContent = enrolled ? 'Redo 3D Setup' : '3D Face Setup';
-    }
-    if (addLookBtn) {
-      addLookBtn.classList.toggle('hidden', !enrolled);
-    }
-    if (clearBtn) {
-      clearBtn.classList.toggle('hidden', !enrolled);
-    }
-    var toggle = $('faceToggle');
-    if (toggle) toggle.checked = VF.lock.isFaceEnabled();
   }
 
   function openSettingsModal() {
     refreshNotifBadge();
-    refreshFaceSettings();
+    refreshBioSettings();
     $('pinNewInput').value = '';
     $('appThemeSelect').value = VF.prefs.theme;
     $('appFontSelect').value = VF.prefs.font;
@@ -741,7 +734,7 @@
 
   window.onNativeResume = function () {
     refreshNotifBadge();
-    refreshFaceSettings();
+    refreshBioSettings();
     if (VF.lock && VF.lock.onResume) VF.lock.onResume();
     var pending = VF.native.drainAutoQueue();
     if (pending && pending !== '[]') {
@@ -750,10 +743,6 @@
   };
 
   window.handleAndroidBack = function () {
-    if (VF.lock && VF.lock.isEnrolling && VF.lock.isEnrolling()) {
-      VF.lock.cancelEnroll();
-      return true;
-    }
     var modals = ['editModal', 'addAccModal', 'statsModal', 'settingsModal', 'setupModal'];
     for (var i = 0; i < modals.length; i++) {
       var el = $(modals[i]);
@@ -1001,24 +990,11 @@
       }
     });
 
-    // 3D Face Recognition & Adaptive Look Controls
-    $('enrollFaceBtn').addEventListener('click', function () {
-      VF.lock.startEnroll();
-    });
-
-    $('addFaceLookBtn').addEventListener('click', function () {
-      VF.lock.startAddLook();
-    });
-
-    $('clearFaceBtn').addEventListener('click', function () {
-      VF.lock.clearFace();
-      refreshFaceSettings();
-      VF.toast('Face data removed');
-    });
-
-    $('faceToggle').addEventListener('change', function (e) {
-      VF.lock.setFaceEnabled(e.target.checked);
-      VF.toast(e.target.checked ? 'Auto Face Scan enabled' : 'Auto Face Scan disabled');
+    // Security & PIN Controls
+    $('bioToggle').addEventListener('change', function (e) {
+      VF.lock.setBioEnabled(e.target.checked);
+      refreshBioSettings();
+      VF.toast(e.target.checked ? 'Fingerprint unlock enabled' : 'Fingerprint unlock disabled');
     });
 
     $('savePinBtn').addEventListener('click', function () {
@@ -1073,8 +1049,7 @@
     renderAll: renderAll,
     openSetupModal: openSetupModal,
     openEditModal: openEditModal,
-    openStatsModal: openStatsModal,
-    refreshFaceSettings: refreshFaceSettings
+    openStatsModal: openStatsModal
   };
 
   /* ---------- App Boot ---------- */
