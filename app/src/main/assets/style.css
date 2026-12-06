@@ -75,10 +75,10 @@ html, body {
   100% { background-position: 0% 50%; }
 }
 
-@keyframes faceShake {
+@keyframes pinShake {
   0%, 100% { transform: translateX(0); }
-  20%, 60% { transform: translateX(-7px); }
-  40%, 80% { transform: translateX(7px); }
+  20%, 60% { transform: translateX(-8px); }
+  40%, 80% { transform: translateX(8px); }
 }
 
 /* Error Banner */
@@ -146,331 +146,221 @@ html, body {
 .full-w { width: 100%; }
 
 /* ==========================================================================
-   PURE-BLACK 3D WIREFRAME FACE RECOGNITION + AUTO FILL-LIGHT + 4-DIGIT PIN
+   REFERENCE LOCK SCREEN (Deep Royal Blue Gradient Top + Crisp White Sheet)
    ========================================================================== */
 .lock-screen {
   position: fixed;
   inset: 0;
   z-index: 5000;
-  background: #000000;
+  background: linear-gradient(180deg, #131B4D 0%, #1F327C 28%, #4768C9 52%, #6D8FE4 65%);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  user-select: none;
+}
+
+.lock-hero {
+  flex: 1 1 38%;
+  min-height: 190px;
+  padding: calc(var(--sb-h) + 12px) 20px 24px 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: #FFFFFF;
+}
+
+.lock-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 36px;
+}
+
+.lock-top-spacer {
+  width: 36px;
+  height: 36px;
+}
+
+.lock-brand-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lock-logo-mark {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.28);
   color: #FFFFFF;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: calc(var(--sb-h) + 10px) 20px calc(var(--nav-h) + 14px) 20px;
-  overflow: hidden;
 }
 
-/* Auto Dark-Room Screen Fill-Light Halo (activates automatically in dim rooms) */
-.low-light-halo {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 0;
-  opacity: 0;
-  border: 14px solid rgba(255, 255, 255, 0.92);
-  box-shadow:
-    inset 0 0 65px 24px rgba(255, 255, 255, 0.85),
-    inset 0 0 150px 44px rgba(224, 242, 254, 0.42);
-  transition: opacity 0.35s ease;
-}
-
-.lock-screen.low-light-boost .low-light-halo {
-  opacity: 1;
-}
-
-.lock-card {
-  position: relative;
-  z-index: 2;
-  width: 100%;
-  max-width: 314px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-}
-
-.lock-brand {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-}
-
-.face-stage {
-  position: relative;
-  width: 204px;
-  height: 212px;
-  border: none;
-  background: radial-gradient(circle at 50% 50%, rgba(37, 99, 235, 0.18) 0%, rgba(168, 85, 247, 0.08) 42%, rgba(0, 0, 0, 0) 72%);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  outline: none;
-  transition: transform 0.2s ease, background 0.3s ease;
-}
-
-.face-stage:active {
-  transform: scale(0.97);
-}
-
-.face-stage.state-matched {
-  background: radial-gradient(circle at 50% 50%, rgba(16, 185, 129, 0.28) 0%, rgba(6, 182, 212, 0.1) 46%, rgba(0, 0, 0, 0) 74%);
-}
-
-.face-stage.state-failed {
-  background: radial-gradient(circle at 50% 50%, rgba(239, 68, 68, 0.24) 0%, rgba(239, 68, 68, 0.06) 44%, rgba(0, 0, 0, 0) 72%);
-  animation: faceShake 0.42s ease;
-}
-
-/* Circular 3D Enrollment Progress Ring */
-.enroll-ring-svg {
-  position: absolute;
-  inset: -6px;
-  width: calc(100% + 12px);
-  height: calc(100% + 12px);
-  transform: rotate(-90deg);
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.25s ease;
-}
-
-.lock-screen.enroll-mode .enroll-ring-svg {
-  opacity: 1;
-}
-
-.enroll-ring-bg {
-  fill: none;
-  stroke: rgba(56, 189, 248, 0.16);
-  stroke-width: 4;
-}
-
-.enroll-ring-prog {
-  fill: none;
-  stroke: #22D3EE;
-  stroke-width: 4.5;
-  stroke-linecap: round;
-  stroke-dasharray: 641;
-  stroke-dashoffset: 641;
-  transition: stroke-dashoffset 0.35s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.25s ease;
-}
-
-.face-stage.state-matched .enroll-ring-prog {
-  stroke: #10B981;
-}
-
-.face-canvas {
-  width: 200px;
-  height: 208px;
-  display: block;
-}
-
-.scan-corner {
-  position: absolute;
-  width: 16px;
-  height: 16px;
-  border-color: rgba(56, 189, 248, 0.45);
-  border-style: solid;
-  pointer-events: none;
-  transition: border-color 0.25s ease, opacity 0.2s ease;
-}
-
-.lock-screen.enroll-mode .scan-corner {
-  opacity: 0;
-}
-
-.sc-tl { top: 8px; left: 8px; border-width: 2px 0 0 2px; border-radius: 5px 0 0 0; }
-.sc-tr { top: 8px; right: 8px; border-width: 2px 2px 0 0; border-radius: 0 5px 0 0; }
-.sc-bl { bottom: 8px; left: 8px; border-width: 0 0 2px 2px; border-radius: 0 0 0 5px; }
-.sc-br { bottom: 8px; right: 8px; border-width: 0 2px 2px 0; border-radius: 0 0 5px 0; }
-
-.face-stage.state-scanning .scan-corner,
-.face-stage.state-enrolling .scan-corner {
-  border-color: #22D3EE;
-}
-
-.face-stage.state-matched .scan-corner {
-  border-color: #10B981;
-}
-
-.face-stage.state-failed .scan-corner {
-  border-color: #EF4444;
-}
-
-/* 5-Angle 3D Setup Pill Indicators */
-.enroll-steps-bar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  margin-top: 4px;
-}
-
-.e-step {
-  font-size: 10px;
+.lock-brand-name {
+  font-size: 16px;
   font-weight: 600;
-  letter-spacing: 0.03em;
-  padding: 3px 8px;
-  border-radius: 999px;
-  color: rgba(148, 163, 184, 0.65);
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  transition: all 0.2s ease;
+  letter-spacing: -0.01em;
+  color: #FFFFFF;
 }
 
-.e-step.active {
-  color: #22D3EE;
-  background: rgba(34, 211, 238, 0.14);
-  border-color: rgba(34, 211, 238, 0.5);
+.lock-help-btn {
+  width: 36px;
+  height: 36px;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.86);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  cursor: pointer;
 }
 
-.e-step.done {
-  color: #34D399;
-  background: rgba(16, 185, 129, 0.18);
-  border-color: rgba(16, 185, 129, 0.5);
+.lock-help-btn:active {
+  background: rgba(255, 255, 255, 0.14);
 }
 
-.face-status-pill {
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  padding: 3px 10px;
-  border-radius: 999px;
-  color: #38BDF8;
-  background: rgba(56, 189, 248, 0.12);
-  border: 1px solid rgba(56, 189, 248, 0.3);
-}
-
-.face-status-pill.ok {
-  color: #34D399;
-  background: rgba(16, 185, 129, 0.15);
-  border-color: rgba(16, 185, 129, 0.36);
-}
-
-.face-status-pill.err {
-  color: #F87171;
-  background: rgba(239, 68, 68, 0.15);
-  border-color: rgba(239, 68, 68, 0.36);
+.lock-hero-center {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .lock-title {
-  font-size: 17px;
-  font-weight: 600;
-  color: #F9FAFB;
-  margin-top: 2px;
+  font-size: 27px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #FFFFFF;
+  text-align: center;
 }
 
-.lock-hint {
-  font-size: 12.5px;
-  color: #9CA3AF;
-  text-align: center;
-  min-height: 18px;
-  max-width: 280px;
+/* Pure White Rounded-Top Keypad Sheet */
+.lock-sheet {
+  flex: 0 0 auto;
+  background: #FFFFFF;
+  color: #111827;
+  border-radius: 30px 30px 0 0;
+  padding: 34px 28px calc(var(--nav-h) + 26px) 28px;
+  box-shadow: 0 -10px 36px rgba(15, 23, 66, 0.22);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+}
+
+.lock-dots-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
 }
 
 .pin-dots {
   display: flex;
-  gap: 14px;
-  margin: 2px 0;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+}
+
+.pin-dots.shake {
+  animation: pinShake 0.38s ease;
 }
 
 .pin-dot {
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
-  border: 1.8px solid rgba(148, 163, 184, 0.48);
-  background: transparent;
-  transition: all 0.14s ease;
+  background: #E5E7EB;
+  border: 1.5px solid transparent;
+  transition: all 0.16s ease;
+}
+
+.pin-dot.current {
+  background: #FFFFFF;
+  border-color: #E09A2B;
+  transform: scale(1.06);
 }
 
 .pin-dot.filled {
-  background: #38BDF8;
-  border-color: #38BDF8;
-  box-shadow: 0 0 10px rgba(56, 189, 248, 0.7);
-  transform: scale(1.12);
+  background: #E59A24;
+  border-color: #E59A24;
+  transform: scale(1.08);
+}
+
+.lock-forgot-btn {
+  border: none;
+  background: transparent;
+  color: #3B66D4;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 2px 8px;
+}
+
+.lock-forgot-btn:active {
+  opacity: 0.65;
 }
 
 .pin-error {
   min-height: 16px;
   font-size: 12px;
-  color: #F87171;
+  color: #DC2626;
   font-weight: 500;
+  text-align: center;
 }
 
 .pin-pad {
+  width: 100%;
+  max-width: 288px;
   display: grid;
-  grid-template-columns: repeat(3, 62px);
-  gap: 11px 16px;
+  grid-template-columns: repeat(3, 1fr);
+  justify-items: center;
+  row-gap: 14px;
+  column-gap: 18px;
 }
 
 .pad-key {
-  width: 62px;
-  height: 62px;
+  width: 66px;
+  height: 66px;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.06);
-  color: #F9FAFB;
+  border: none;
+  background: transparent;
+  color: #111827;
   font-family: inherit;
-  font-size: 21px;
+  font-size: 24px;
   font-weight: 500;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background 0.12s ease, transform 0.1s ease;
+  transition: background 0.14s ease, transform 0.1s ease;
 }
 
-.pad-key:active {
-  background: rgba(56, 189, 248, 0.22);
-  border-color: rgba(56, 189, 248, 0.5);
-  transform: scale(0.93);
+.pad-key:active,
+.pad-key.pressed {
+  background: rgba(245, 166, 35, 0.22);
+  transform: scale(0.95);
 }
 
 .pad-fn {
-  background: transparent;
-  border-color: transparent;
-  color: #38BDF8;
+  color: #E59A24;
 }
 
-.pad-fn[data-k="del"] {
-  color: #9CA3AF;
-}
-
-.enroll-cancel-wrap {
-  margin-top: 12px;
-}
-
-.enroll-cancel-btn {
-  background: rgba(255, 255, 255, 0.1);
-  color: #F9FAFB;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-}
-
-.lock-screen.enroll-mode .pin-dots,
-.lock-screen.enroll-mode .pin-error,
-.lock-screen.enroll-mode .pin-pad {
-  display: none;
-}
-
-.lock-screen.enroll-mode .face-stage {
-  width: 244px;
-  height: 244px;
-}
-
-.lock-screen.enroll-mode .face-canvas {
-  width: 236px;
-  height: 236px;
+.pad-bio.disabled {
+  opacity: 0.25;
 }
 
 @media (max-height: 680px) {
-  .face-stage { width: 164px; height: 170px; }
-  .face-canvas { width: 160px; height: 166px; }
-  .pin-pad { grid-template-columns: repeat(3, 54px); gap: 9px 14px; }
-  .pad-key { width: 54px; height: 54px; font-size: 19px; }
+  .lock-hero { min-height: 150px; padding-bottom: 16px; }
+  .lock-title { font-size: 24px; }
+  .lock-sheet { padding: 24px 24px calc(var(--nav-h) + 18px) 24px; gap: 16px; }
+  .pin-pad { row-gap: 8px; }
+  .pad-key { width: 58px; height: 58px; font-size: 22px; }
 }
 
 /* ==========================================================================
