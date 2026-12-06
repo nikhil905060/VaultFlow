@@ -22,12 +22,14 @@ import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
@@ -49,6 +51,7 @@ class MainActivity : FragmentActivity() {
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var pageLoaded = false
     private var statusBarHeightDp = 28
+    private var navBarHeightDp = 16
 
     private val fileChooserLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -95,26 +98,42 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Edge-to-edge transparent status bar so WebView live gradient flows behind system icons
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = Color.TRANSPARENT
-        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
+        window.navigationBarColor = Color.TRANSPARENT
+        val insetsCtrl = WindowCompat.getInsetsController(window, window.decorView)
+        insetsCtrl.isAppearanceLightStatusBars = false
+        insetsCtrl.isAppearanceLightNavigationBars = true
 
+        val rootContainer = FrameLayout(this)
         webView = WebView(this)
-        setContentView(webView)
+        rootContainer.addView(
+            webView,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+        setContentView(rootContainer)
 
-        ViewCompat.setOnApplyWindowInsetsListener(webView) { v, windowInsets ->
+        ViewCompat.setOnApplyWindowInsetsListener(rootContainer) { v, windowInsets ->
             val sysBars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
             val ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime())
-            val bottomInset = maxOf(sysBars.bottom, ime.bottom)
-            v.setPadding(sysBars.left, 0, sysBars.right, bottomInset)
+            val imeVisible = windowInsets.isVisible(WindowInsetsCompat.Type.ime())
+
+            // Resize WebView container cleanly above keyboard when IME is open;
+            // when closed, extend behind gesture bar and pass --nav-h to float the frosted dock safely.
+            val bottomPad = if (imeVisible) ime.bottom else 0
+            v.setPadding(sysBars.left, 0, sysBars.right, bottomPad)
 
             val density = resources.displayMetrics.density
             if (sysBars.top > 0) {
                 statusBarHeightDp = (sysBars.top / density + 0.5f).toInt()
-                if (pageLoaded) {
-                    emitJs("document.documentElement.style.setProperty('--sb-h', '${statusBarHeightDp}px');")
-                }
+            }
+            navBarHeightDp = if (imeVisible) 0 else (sysBars.bottom / density + 0.5f).toInt()
+
+            if (pageLoaded) {
+                pushSafeInsetsToJs()
             }
             WindowInsetsCompat.CONSUMED
         }
@@ -138,7 +157,7 @@ class MainActivity : FragmentActivity() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 pageLoaded = true
-                emitJs("document.documentElement.style.setProperty('--sb-h', '${statusBarHeightDp}px');")
+                pushSafeInsetsToJs()
                 deliverPendingAutoTransactions()
             }
         }
@@ -190,6 +209,13 @@ class MainActivity : FragmentActivity() {
         )
 
         webView.loadUrl("file:///android_asset/index.html")
+    }
+
+    private fun pushSafeInsetsToJs() {
+        emitJs(
+            "document.documentElement.style.setProperty('--sb-h','${statusBarHeightDp}px');" +
+            "document.documentElement.style.setProperty('--nav-h','${navBarHeightDp}px');"
+        )
     }
 
     override fun onResume() {
@@ -475,8 +501,11 @@ class MainActivity : FragmentActivity() {
             runOnUiThread {
                 val bg = if (isDark) Color.parseColor("#0D0F14") else Color.parseColor("#F4F5F7")
                 window.statusBarColor = Color.TRANSPARENT
+                window.navigationBarColor = Color.TRANSPARENT
                 webView.setBackgroundColor(bg)
-                WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
+                val ctrl = WindowCompat.getInsetsController(window, window.decorView)
+                ctrl.isAppearanceLightStatusBars = false
+                ctrl.isAppearanceLightNavigationBars = !isDark
             }
         }
 
