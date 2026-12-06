@@ -5,15 +5,14 @@
   var activeFilter = 'all'; // 'all' | 'today' | 'month' | 'date'
   var pickedDateKey = '';
   var activeCardIndex = 0;
-  var commandCards = []; // Inline command outputs (bal, dues, find, backup)
-  var customEntryTsMs = null;
+  var commandCards = [];
   var voiceActive = false;
 
-  var CAT_COLORS = ['#4F46E5', '#F97316', '#10B981', '#EC4899', '#0EA5E9', '#8B5CF6', '#F59E0B', '#64748B'];
+  var CAT_COLORS = ['#10B981', '#06B6D4', '#3B82F6', '#8B5CF6', '#F97316', '#EC4899', '#F59E0B', '#64748B'];
 
   function $(id) { return document.getElementById(id); }
 
-  /* ---------- Header Icons & Mask/Theme ---------- */
+  /* ---------- Header Controls ---------- */
   function renderHeaderControls() {
     var maskBtn = $('maskBtn');
     if (maskBtn) {
@@ -25,50 +24,56 @@
     }
   }
 
-  /* ---------- Stacked / Peeking Wallet Cards Deck (~148px) ---------- */
+  /* ---------- Vertical Stacked Wallet Cards Deck (Reference Style) ---------- */
   /* Strictly view-only: switching cards NEVER filters feed or changes default payment account */
   function buildCardDescriptors() {
     var s = VF.state;
     var totals = VF.ledger.getTotals();
     var cards = [];
 
-    var dueNote = 'All settled';
+    var dueVal = 'Settled';
     if (totals.receivable > 0 && totals.payable > 0) {
-      dueNote = 'In ' + VF.fmtMasked(totals.receivable) + ' / Out ' + VF.fmtMasked(totals.payable);
+      dueVal = '+' + VF.fmtMasked(totals.receivable) + ' / -' + VF.fmtMasked(totals.payable);
     } else if (totals.receivable > 0) {
-      dueNote = 'Receivable ' + VF.fmtMasked(totals.receivable);
+      dueVal = 'In ' + VF.fmtMasked(totals.receivable);
     } else if (totals.payable > 0) {
-      dueNote = 'Payable ' + VF.fmtMasked(totals.payable);
+      dueVal = 'Out ' + VF.fmtMasked(totals.payable);
     }
 
     cards.push({
-      tag: 'NET WORTH',
+      tag: 'All Wallets · Net Worth',
       name: 'Total Balance',
       balance: totals.total,
-      meshClass: 'card-mesh-0',
-      leftFoot: (s.upiAccounts.length + 1) + ' Wallets',
-      rightFoot: dueNote
+      toneClass: 'card-tone-0',
+      meta1Lbl: 'Accounts',
+      meta1Val: (s.upiAccounts.length + 1) + ' Active',
+      meta2Lbl: 'Dues',
+      meta2Val: dueVal
     });
 
     s.upiAccounts.forEach(function (acc, idx) {
-      var meshIdx = (idx % 3) + 1;
+      var toneIdx = (idx % 3) + 1;
       cards.push({
-        tag: idx === 0 ? 'PRIMARY UPI' : 'UPI / BANK',
+        tag: idx === 0 ? 'Primary UPI Account' : 'UPI / Bank Account',
         name: acc.name,
         balance: acc.balance,
-        meshClass: 'card-mesh-' + meshIdx,
-        leftFoot: idx === 0 ? 'Default Account' : 'Linked Account',
-        rightFoot: 'Digital'
+        toneClass: 'card-tone-' + toneIdx,
+        meta1Lbl: 'Account',
+        meta1Val: acc.name,
+        meta2Lbl: 'Role',
+        meta2Val: idx === 0 ? 'Default' : 'Linked'
       });
     });
 
     cards.push({
-      tag: 'CASH WALLET',
+      tag: 'Physical Cash Wallet',
       name: 'Cash in Hand',
       balance: s.cashBalance,
-      meshClass: 'card-mesh-cash',
-      leftFoot: 'Offline Cash',
-      rightFoot: 'Physical'
+      toneClass: 'card-tone-cash',
+      meta1Lbl: 'Wallet',
+      meta1Val: 'Offline Cash',
+      meta2Lbl: 'Mode',
+      meta2Val: 'Physical'
     });
 
     return cards;
@@ -80,71 +85,95 @@
     if (!track || !dots) return;
 
     var cards = buildCardDescriptors();
-    if (activeCardIndex >= cards.length) activeCardIndex = 0;
+    var len = cards.length;
+    if (activeCardIndex >= len) activeCardIndex = 0;
 
-    track.innerHTML = cards.map(function (c, i) {
-      return (
-        '<div class="wallet-card ' + c.meshClass + '" data-card-idx="' + i + '">' +
-          '<div class="wc-top">' +
-            '<span class="wc-tag">' + VF.esc(c.tag) + '</span>' +
+    var cur = cards[activeCardIndex];
+    var next1 = len > 1 ? cards[(activeCardIndex + 1) % len] : null;
+    var next2 = len > 2 ? cards[(activeCardIndex + 2) % len] : null;
+
+    var html = [];
+
+    if (next2) {
+      html.push('<div class="stack-card stack-peek-2 ' + next2.toneClass + '" data-cycle-card="1"></div>');
+    }
+    if (next1) {
+      html.push('<div class="stack-card stack-peek-1 ' + next1.toneClass + '" data-cycle-card="1"></div>');
+    }
+
+    html.push(
+      '<div class="stack-card stack-front ' + cur.toneClass + '">' +
+        '<div class="wc-top">' +
+          '<span class="wc-tag">' + VF.esc(cur.tag) + '</span>' +
+          '<div class="wc-top-right">' +
             '<button type="button" class="wc-add-btn" data-add-acc="1" aria-label="Add new account">' + VF.svg('plus') + '</button>' +
           '</div>' +
-          '<div class="wc-mid">' +
-            '<div class="wc-name">' + VF.esc(c.name) + '</div>' +
-            '<div class="wc-balance">' + VF.esc(VF.fmtMasked(c.balance)) + '</div>' +
+        '</div>' +
+        '<div class="wc-mid">' +
+          '<div class="wc-sub-label">Available Balance</div>' +
+          '<div class="wc-balance">' + VF.esc(VF.fmtMasked(cur.balance)) + '</div>' +
+        '</div>' +
+        '<div class="wc-foot">' +
+          '<div class="wc-meta-cols">' +
+            '<div><div class="wc-meta-lbl">' + VF.esc(cur.meta1Lbl) + '</div><div class="wc-meta-val">' + VF.esc(cur.meta1Val) + '</div></div>' +
+            '<div><div class="wc-meta-lbl">' + VF.esc(cur.meta2Lbl) + '</div><div class="wc-meta-val">' + VF.esc(cur.meta2Val) + '</div></div>' +
           '</div>' +
-          '<div class="wc-foot">' +
-            '<span>' + VF.esc(c.leftFoot) + '</span>' +
-            '<span>' + VF.esc(c.rightFoot) + '</span>' +
+          '<div class="wc-emblem" aria-hidden="true">' +
+            '<span class="wc-circle wc-c1"></span>' +
+            '<span class="wc-circle wc-c2"></span>' +
           '</div>' +
-        '</div>'
-      );
-    }).join('');
+        '</div>' +
+      '</div>'
+    );
+
+    track.innerHTML = html.join('');
 
     dots.innerHTML = cards.map(function (_, i) {
-      return '<span class="c-dot' + (i === activeCardIndex ? ' active' : '') + '"></span>';
+      return '<span class="c-dot' + (i === activeCardIndex ? ' active' : '') + '" data-dot-idx="' + i + '"></span>';
     }).join('');
-
-    // Preserve active card scroll position gently on re-render
-    var targetEl = track.children[activeCardIndex];
-    if (targetEl && activeCardIndex > 0) {
-      track.scrollLeft = targetEl.offsetLeft - 16;
-    }
   }
 
-  function updateCardDots(idx) {
-    activeCardIndex = idx;
-    var dotEls = document.querySelectorAll('#cardDots .c-dot');
-    for (var i = 0; i < dotEls.length; i++) {
-      dotEls[i].classList.toggle('active', i === idx);
-    }
+  function cycleCard(step) {
+    var total = buildCardDescriptors().length;
+    if (total <= 1) return;
+    activeCardIndex = (activeCardIndex + step + total) % total;
+    VF.native.vibrate(8);
+    renderCards();
   }
 
-  /* ---------- Slim Monthly Spending Bar ---------- */
+  /* ---------- Tick-Track Monthly Spending Bar (Reference Style + Live Gradient) ---------- */
   function renderMonthlyBar() {
+    var card = $('spendBarCard');
+    if (!card) return;
+
     var sum = VF.ledger.getMonthlySummary();
-    var lbl = $('spendMonthLabel');
-    var tot = $('spendMonthTotal');
-    var cnt = $('spendTxCount');
-    var segs = $('spendSegs');
+    var totals = VF.ledger.getTotals();
+    var refBase = sum.income > 0 ? sum.income : Math.max(totals.total + sum.spent, sum.spent, 1);
+    var pct = sum.spent > 0 ? Math.min(100, Math.round((sum.spent / refBase) * 100)) : 0;
+    var fillWidth = sum.spent > 0 ? Math.max(6, pct) : 0;
 
-    if (lbl) lbl.textContent = 'Expenses in ' + sum.monthLabel;
-    if (tot) tot.textContent = VF.fmtMasked(sum.spent);
-    if (cnt) cnt.textContent = sum.count + (sum.count === 1 ? ' entry' : ' entries');
+    var refLabel = sum.income > 0 ? ('/' + VF.fmtMasked(sum.income)) : '';
+    var leftFoot = sum.income > 0
+      ? (pct + '% of ' + sum.monthLabel + ' income · ' + sum.count + (sum.count === 1 ? ' entry' : ' entries'))
+      : (sum.count + (sum.count === 1 ? ' expense in ' : ' expenses in ') + sum.monthLabel);
 
-    if (segs) {
-      if (sum.categories.length === 0) {
-        segs.innerHTML = '<div class="spend-seg" style="width:100%;background:var(--border);"></div>';
-      } else {
-        segs.innerHTML = sum.categories.slice(0, 6).map(function (c, idx) {
-          var color = CAT_COLORS[idx % CAT_COLORS.length];
-          return '<div class="spend-seg" style="width:' + Math.max(c.pct, 4).toFixed(1) + '%;background:' + color + ';"></div>';
-        }).join('');
-      }
-    }
+    card.innerHTML =
+      '<div class="spend-bar-head">' +
+        '<span class="spend-label">Spent this month</span>' +
+        '<span class="spend-ratio">' + VF.esc(VF.fmtMasked(sum.spent)) +
+          (refLabel ? '<span class="spend-ratio-muted">' + VF.esc(refLabel) + '</span>' : '') +
+        '</span>' +
+      '</div>' +
+      '<div class="spend-track">' +
+        (fillWidth > 0 ? '<div class="spend-fill" style="width:' + fillWidth + '%;"></div>' : '') +
+      '</div>' +
+      '<div class="spend-foot">' +
+        '<span>' + VF.esc(leftFoot) + '</span>' +
+        '<span>' + (sum.income > 0 ? '100%' : 'Stats') + '</span>' +
+      '</div>';
   }
 
-  /* ---------- Transaction Feed ---------- */
+  /* ---------- Reference-Style Clean Flat Transaction List ---------- */
   function getFilteredTransactions() {
     var all = VF.state.transactions || [];
     if (activeFilter === 'all') return all;
@@ -155,9 +184,7 @@
     var curYear = now.getFullYear();
 
     return all.filter(function (tx) {
-      if (activeFilter === 'today') {
-        return VF.todayKey(tx.tsMs) === todayStr;
-      }
+      if (activeFilter === 'today') return VF.todayKey(tx.tsMs) === todayStr;
       if (activeFilter === 'month') {
         var d = new Date(tx.tsMs);
         return d.getMonth() === curMonth && d.getFullYear() === curYear;
@@ -218,48 +245,61 @@
       return;
     }
 
-    var lastDayKey = '';
-    list.forEach(function (tx) {
-      var dayKey = VF.todayKey(tx.tsMs);
-      if (dayKey !== lastDayKey) {
-        lastDayKey = dayKey;
-        html.push('<div class="date-divider">' + VF.esc(formatDayDivider(tx.tsMs)) + '</div>');
-      }
-
-      var isCredit = tx.type === 'CREDIT' || tx.type === 'SETTLE_IN';
-      var isNeutral = tx.type === 'FRIEND_PAID';
-      var iconClass = isCredit ? 'is-credit' : (isNeutral ? 'is-neutral' : 'is-debit');
-      var iconSvg = isCredit ? VF.svg('arrowDownLeft') :
-                    (tx.type === 'SETTLE_OUT' ? VF.svg('repeat') :
-                    (tx.type === 'FRIEND_PAID' || (tx.splitFriends && tx.splitFriends.length > 0) ? VF.svg('users') : VF.svg('arrowUpRight')));
-
-      var amtClass = isCredit ? 'credit' : (isNeutral ? 'neutral' : 'debit');
-      var sign = isCredit ? '+' : (isNeutral ? '' : '-');
-
-      var badges = [];
-      if (tx.autoDetected) badges.push('<span class="tx-badge">Auto</span>');
-      if (tx.fullLoan) badges.push('<span class="tx-badge">Udhar</span>');
-      else if (tx.splitFriends && tx.splitFriends.length > 0) badges.push('<span class="tx-badge">Split</span>');
-      else if (tx.type === 'FRIEND_PAID') badges.push('<span class="tx-badge">Dena</span>');
-      else if (tx.type === 'SETTLE_IN' || tx.type === 'SETTLE_OUT') badges.push('<span class="tx-badge">Settle</span>');
-
-      var title = tx.note || tx.category || tx.type;
-      var subMeta = '#' + tx.id + ' · ' + tx.category + ' · ' + formatShortTime(tx.tsMs);
-
+    if (list.length > 0) {
       html.push(
-        '<div class="tx-row" data-tx-id="' + tx.id + '">' +
-          '<div class="tx-icon ' + iconClass + '">' + iconSvg + '</div>' +
-          '<div class="tx-main">' +
-            '<div class="tx-title">' + VF.esc(title) + '</div>' +
-            '<div class="tx-sub">' + badges.join('') + '<span>' + VF.esc(subMeta) + '</span></div>' +
-          '</div>' +
-          '<div class="tx-right">' +
-            '<div class="tx-amt ' + amtClass + '">' + sign + VF.esc(VF.fmtMasked(tx.amount)) + '</div>' +
-            '<div class="tx-acc">' + VF.esc(tx.accountName) + '</div>' +
-          '</div>' +
+        '<div class="feed-section-head">' +
+          '<span class="feed-section-title">Transaction History</span>' +
+          '<span class="feed-section-meta">' + list.length + (list.length === 1 ? ' item' : ' items') + '</span>' +
         '</div>'
       );
-    });
+
+      var rows = [];
+      var lastDayKey = '';
+      list.forEach(function (tx) {
+        var dayKey = VF.todayKey(tx.tsMs);
+        if (dayKey !== lastDayKey) {
+          lastDayKey = dayKey;
+          rows.push('<div class="date-divider">' + VF.esc(formatDayDivider(tx.tsMs)) + '</div>');
+        }
+
+        var isCredit = tx.type === 'CREDIT' || tx.type === 'SETTLE_IN';
+        var isNeutral = tx.type === 'FRIEND_PAID';
+        var iconClass = isCredit ? 'is-credit' : (isNeutral ? 'is-neutral' : 'is-debit');
+        var iconSvg = isCredit ? VF.svg('arrowDownLeft') :
+                      (tx.type === 'SETTLE_OUT' ? VF.svg('repeat') :
+                      (tx.type === 'FRIEND_PAID' || (tx.splitFriends && tx.splitFriends.length > 0) ? VF.svg('users') : VF.svg('arrowUpRight')));
+
+        var amtClass = isCredit ? 'credit' : (isNeutral ? 'neutral' : 'debit');
+        var sign = isCredit ? '+' : (isNeutral ? '' : '-');
+
+        var badges = [];
+        if (tx.autoDetected) badges.push('<span class="tx-badge">Auto</span>');
+        if (tx.fullLoan) badges.push('<span class="tx-badge">Udhar</span>');
+        else if (tx.splitFriends && tx.splitFriends.length > 0) badges.push('<span class="tx-badge">Split</span>');
+        else if (tx.type === 'FRIEND_PAID') badges.push('<span class="tx-badge">Dena</span>');
+        else if (tx.type === 'SETTLE_IN' || tx.type === 'SETTLE_OUT') badges.push('<span class="tx-badge">Settle</span>');
+
+        var title = tx.note || tx.category || tx.type;
+        var subTime = formatShortTime(tx.tsMs) + ' · #' + tx.id;
+        var rightSub = tx.category + ' · ' + tx.accountName;
+
+        rows.push(
+          '<div class="tx-row" data-tx-id="' + tx.id + '">' +
+            '<div class="tx-icon ' + iconClass + '">' + iconSvg + '</div>' +
+            '<div class="tx-main">' +
+              '<div class="tx-title">' + VF.esc(title) + '</div>' +
+              '<div class="tx-sub">' + badges.join('') + '<span>' + VF.esc(subTime) + '</span></div>' +
+            '</div>' +
+            '<div class="tx-right">' +
+              '<div class="tx-amt ' + amtClass + '">' + sign + VF.esc(VF.fmtMasked(tx.amount)) + '</div>' +
+              '<div class="tx-acc">' + VF.esc(rightSub) + '</div>' +
+            '</div>' +
+          '</div>'
+        );
+      });
+
+      html.push('<div class="tx-sheet">' + rows.join('') + '</div>');
+    }
 
     feed.innerHTML = html.join('');
   }
@@ -537,7 +577,6 @@
       parts.push('</div>');
     }
 
-    // Friends / Dues section
     var friendKeys = Object.keys(VF.state.friends || {});
     parts.push('<div class="set-section"><div class="set-head"><span>Pending Dues &amp; Udhar</span><span>' + friendKeys.length + '</span></div>');
     if (friendKeys.length === 0) {
@@ -615,7 +654,6 @@
       $('pastDateBar').classList.add('hidden');
       $('calToggleBtn').classList.remove('active');
       $('pastDateInput').value = '';
-      customEntryTsMs = null;
     }
 
     if (res.card) {
@@ -691,7 +729,6 @@
 
   /* ---------- Event Wiring ---------- */
   function bindEvents() {
-    // Header buttons
     $('maskBtn').addEventListener('click', function () {
       VF.appear.set({ mask: !VF.prefs.mask });
       renderAll();
@@ -708,16 +745,24 @@
 
     $('settingsBtn').addEventListener('click', openSettingsModal);
 
-    // Card Deck: swipe dot tracking + peeking card tap + add account (+) button
+    // Stacked Card Deck: tap peeking edge, tap card to cycle, or swipe left/right
     var track = $('cardTrack');
-    var scrollRaf = 0;
-    track.addEventListener('scroll', function () {
-      cancelAnimationFrame(scrollRaf);
-      scrollRaf = requestAnimationFrame(function () {
-        var cardWidth = (track.firstElementChild ? track.firstElementChild.offsetWidth : 300) + 12;
-        var idx = Math.round(track.scrollLeft / cardWidth);
-        updateCardDots(Math.max(0, Math.min(idx, track.children.length - 1)));
-      });
+    var touchStartX = 0;
+    var touchStartY = 0;
+
+    track.addEventListener('touchstart', function (e) {
+      if (!e.touches || !e.touches[0]) return;
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+
+    track.addEventListener('touchend', function (e) {
+      if (!e.changedTouches || !e.changedTouches[0]) return;
+      var dx = e.changedTouches[0].clientX - touchStartX;
+      var dy = e.changedTouches[0].clientY - touchStartY;
+      if (Math.abs(dx) > 34 && Math.abs(dx) > Math.abs(dy)) {
+        cycleCard(dx < 0 ? 1 : -1);
+      }
     }, { passive: true });
 
     track.addEventListener('click', function (e) {
@@ -727,14 +772,17 @@
         openAddAccountModal();
         return;
       }
-      var card = e.target.closest('.wallet-card');
-      if (card) {
-        var idx = parseInt(card.getAttribute('data-card-idx'), 10);
-        if (idx !== activeCardIndex) {
-          card.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-          updateCardDots(idx);
-        }
+      if (e.target.closest('[data-cycle-card]') || e.target.closest('.stack-front')) {
+        cycleCard(1);
       }
+    });
+
+    $('cardDots').addEventListener('click', function (e) {
+      var dot = e.target.closest('[data-dot-idx]');
+      if (!dot) return;
+      activeCardIndex = parseInt(dot.getAttribute('data-dot-idx'), 10) || 0;
+      VF.native.vibrate(6);
+      renderCards();
     });
 
     // Monthly spending bar -> Full Stats modal
@@ -772,7 +820,7 @@
       openStatsModal(true);
     });
 
-    // Feed clicks: edit row or close command card
+    // Feed clicks
     $('feedList').addEventListener('click', function (e) {
       var closeCard = e.target.closest('[data-close-card]');
       if (closeCard) {
@@ -969,7 +1017,6 @@
       openSetupModal(false);
     });
 
-    // Close modal on backdrop tap
     ['addAccModal', 'editModal', 'statsModal', 'settingsModal'].forEach(function (id) {
       $(id).addEventListener('click', function (e) {
         if (e.target === $(id)) $(id).classList.add('hidden');
