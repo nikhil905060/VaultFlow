@@ -14,44 +14,45 @@
     <button id="errClose" class="err-close" type="button" aria-label="Dismiss error">&times;</button>
   </div>
 
-  <!-- Pure-Black 3D Wireframe Face Recognition + 4-Digit PIN Lock Screen -->
+  <!-- Reference-Style Royal Blue + White Sheet Lock Screen (4-Digit PIN + Fingerprint) -->
   <div id="lockScreen" class="lock-screen" aria-modal="true">
-    <div id="lowLightHalo" class="low-light-halo" aria-hidden="true"></div>
-
-    <div class="lock-card">
-      <div class="lock-brand">
-        <button id="faceMeshTrigger" type="button" class="face-stage" aria-label="Scan face to unlock">
-          <svg class="enroll-ring-svg" viewBox="0 0 220 220" aria-hidden="true">
-            <circle class="enroll-ring-bg" cx="110" cy="110" r="102"></circle>
-            <circle id="enrollRingProg" class="enroll-ring-prog" cx="110" cy="110" r="102"></circle>
-          </svg>
-          <canvas id="faceMeshCanvas" class="face-canvas" width="420" height="440"></canvas>
-          <span class="scan-corner sc-tl"></span>
-          <span class="scan-corner sc-tr"></span>
-          <span class="scan-corner sc-bl"></span>
-          <span class="scan-corner sc-br"></span>
-        </button>
-
-        <div id="enrollStepsBar" class="enroll-steps-bar hidden" aria-hidden="true">
-          <span class="e-step" data-step="0">Center</span>
-          <span class="e-step" data-step="1">Left</span>
-          <span class="e-step" data-step="2">Right</span>
-          <span class="e-step" data-step="3">Up</span>
-          <span class="e-step" data-step="4">Down</span>
+    <div class="lock-hero">
+      <div class="lock-topbar">
+        <span class="lock-top-spacer" aria-hidden="true"></span>
+        <div class="lock-brand-row">
+          <span class="lock-logo-mark" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2L4 6v6c0 5.2 3.4 9.6 8 11 4.6-1.4 8-5.8 8-11V6l-8-4z"></path>
+              <path d="M8.5 9.5L12 15l3.5-5.5"></path>
+            </svg>
+          </span>
+          <span class="lock-brand-name">VaultFlow</span>
         </div>
-
-        <div id="faceStatusPill" class="face-status-pill">3D FACE ID</div>
-        <div id="lockTitle" class="lock-title">VaultFlow Locked</div>
-        <div id="lockHint" class="lock-hint">Enter 4-digit PIN</div>
+        <button id="lockHelpBtn" type="button" class="lock-help-btn" aria-label="PIN Help">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M9.6 9.2a2.4 2.4 0 0 1 4.6.8c0 1.6-2.2 2-2.2 3.2"></path>
+            <circle cx="12" cy="16.8" r="0.6" fill="currentColor"></circle>
+          </svg>
+        </button>
       </div>
 
-      <div id="pinDots" class="pin-dots">
-        <span class="pin-dot"></span>
-        <span class="pin-dot"></span>
-        <span class="pin-dot"></span>
-        <span class="pin-dot"></span>
+      <div class="lock-hero-center">
+        <h1 id="lockTitle" class="lock-title">Enter PIN</h1>
       </div>
-      <div id="pinError" class="pin-error"></div>
+    </div>
+
+    <div class="lock-sheet">
+      <div class="lock-dots-wrap">
+        <div id="pinDots" class="pin-dots">
+          <span class="pin-dot current"></span>
+          <span class="pin-dot"></span>
+          <span class="pin-dot"></span>
+          <span class="pin-dot"></span>
+        </div>
+        <button id="pinHintBtn" type="button" class="lock-forgot-btn">Forgot PIN?</button>
+        <div id="pinError" class="pin-error"></div>
+      </div>
 
       <div id="pinPad" class="pin-pad">
         <button type="button" class="pad-key" data-k="1">1</button>
@@ -63,30 +64,27 @@
         <button type="button" class="pad-key" data-k="7">7</button>
         <button type="button" class="pad-key" data-k="8">8</button>
         <button type="button" class="pad-key" data-k="9">9</button>
-        <button type="button" id="faceScanBtn" class="pad-key pad-fn" data-k="face" aria-label="Face Recognition">
-          <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4 8V6a2 2 0 0 1 2-2h2"></path>
-            <path d="M4 16v2a2 2 0 0 0 2 2h2"></path>
-            <path d="M16 4h2a2 2 0 0 1 2 2v2"></path>
-            <path d="M16 20h2a2 2 0 0 0 2-2v-2"></path>
-            <circle cx="9" cy="10" r="0.8" fill="currentColor"></circle>
-            <circle cx="15" cy="10" r="0.8" fill="currentColor"></circle>
-            <path d="M12 10v3h-1"></path>
-            <path d="M9.5 15.5c.8.8 1.6 1.2 2.5 1.2s1.7-.4 2.5-1.2"></path>
+        <button type="button" id="bioUnlockBtn" class="pad-key pad-fn pad-bio" data-k="bio" aria-label="Fingerprint unlock">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"></path>
+            <path d="M14 13.12c0 2.38 0 6.38-1 8.88"></path>
+            <path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"></path>
+            <path d="M2 12a10 10 0 0 1 18-6"></path>
+            <path d="M2 16h.01"></path>
+            <path d="M21.8 16c.2-2 .131-5.354 0-6"></path>
+            <path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"></path>
+            <path d="M8.65 22c.21-.66.45-1.32.57-2"></path>
+            <path d="M9 6.8a6 6 0 0 1 9 5.2v2"></path>
           </svg>
         </button>
         <button type="button" class="pad-key" data-k="0">0</button>
-        <button type="button" class="pad-key pad-fn" data-k="del" aria-label="Backspace">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"></path>
-            <line x1="18" y1="9" x2="12" y2="15"></line>
-            <line x1="12" y1="9" x2="18" y2="15"></line>
+        <button type="button" class="pad-key pad-fn pad-del" data-k="del" aria-label="Backspace">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 5H9l-6 7 6 7h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z"></path>
+            <line x1="17" y1="9.5" x2="12" y2="14.5"></line>
+            <line x1="12" y1="9.5" x2="17" y2="14.5"></line>
           </svg>
         </button>
-      </div>
-
-      <div id="enrollCancelWrap" class="enroll-cancel-wrap hidden">
-        <button id="enrollCancelBtn" type="button" class="btn-pill btn-md enroll-cancel-btn">Cancel Setup</button>
       </div>
     </div>
   </div>
@@ -353,26 +351,21 @@
           <input id="importFileInput" type="file" accept=".json,application/json,text/plain" class="hidden" />
         </div>
 
-        <!-- Security Section (5-Angle 3D Face ID + Adaptive Learning + 4-Digit PIN) -->
+        <!-- Security Section (Hardware Fingerprint + 4-Digit PIN) -->
         <div class="set-section">
           <div class="set-head">
-            <span>3D Face Recognition &amp; PIN</span>
-            <span id="faceStatusBadge" class="status-pill">Not Set Up</span>
+            <span>Security &amp; App Lock</span>
+            <span id="bioStatusBadge" class="status-pill">Ready</span>
           </div>
-          <p id="faceLearnedMeta" class="field-hint">5-angle offline Face ID adapts automatically to beard, lighting, and skin tone changes. 4-digit PIN works anytime.</p>
-          <div class="pill-wrap">
-            <button id="enrollFaceBtn" type="button" class="btn-pill btn-sm btn-primary">3D Face Setup</button>
-            <button id="addFaceLookBtn" type="button" class="btn-pill btn-sm btn-ghost hidden">Add Current Look</button>
-            <button id="clearFaceBtn" type="button" class="btn-pill btn-sm btn-danger hidden">Remove Face</button>
-          </div>
-          <label class="toggle-row">
-            <span>Auto Face Scan on Lock</span>
-            <input id="faceToggle" type="checkbox" checked />
-          </label>
+          <p class="field-hint">Hardware fingerprint sensor + 4-digit PIN lock. App auto-locks immediately when minimized.</p>
           <div class="pin-set-row">
             <input id="pinNewInput" type="password" inputmode="numeric" maxlength="4" class="text-field" placeholder="New 4-digit PIN" />
             <button id="savePinBtn" type="button" class="btn-pill btn-sm btn-primary">Set PIN</button>
           </div>
+          <label class="toggle-row">
+            <span>Fingerprint Unlock</span>
+            <input id="bioToggle" type="checkbox" checked />
+          </label>
         </div>
 
         <!-- Appearance Customization -->
