@@ -14,17 +14,19 @@
     <button id="errClose" class="err-close" type="button" aria-label="Dismiss error">&times;</button>
   </div>
 
-  <!-- Instant App Lock Overlay (Controlled independently by top of core.js) -->
+  <!-- Pure-Black 3D Wireframe Face Recognition + 4-Digit PIN Lock Screen -->
   <div id="lockScreen" class="lock-screen" aria-modal="true">
     <div class="lock-card">
       <div class="lock-brand">
-        <div class="brand-badge">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="11" width="18" height="11" rx="3"></rect>
-            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-          </svg>
-        </div>
-        <div class="lock-title">VaultFlow Locked</div>
+        <button id="faceMeshTrigger" type="button" class="face-stage" aria-label="Scan face to unlock">
+          <canvas id="faceMeshCanvas" class="face-canvas" width="420" height="440"></canvas>
+          <span class="scan-corner sc-tl"></span>
+          <span class="scan-corner sc-tr"></span>
+          <span class="scan-corner sc-bl"></span>
+          <span class="scan-corner sc-br"></span>
+        </button>
+        <div id="faceStatusPill" class="face-status-pill">FACE ID</div>
+        <div id="lockTitle" class="lock-title">VaultFlow Locked</div>
         <div id="lockHint" class="lock-hint">Enter 4-digit PIN</div>
       </div>
 
@@ -46,17 +48,16 @@
         <button type="button" class="pad-key" data-k="7">7</button>
         <button type="button" class="pad-key" data-k="8">8</button>
         <button type="button" class="pad-key" data-k="9">9</button>
-        <button type="button" id="bioUnlockBtn" class="pad-key pad-fn" data-k="bio" aria-label="Fingerprint">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"></path>
-            <path d="M14 13.12c0 2.38 0 6.38-1 8.88"></path>
-            <path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"></path>
-            <path d="M2 12a10 10 0 0 1 18-6"></path>
-            <path d="M2 16h.01"></path>
-            <path d="M21.8 16c.2-2 .131-5.354 0-6"></path>
-            <path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"></path>
-            <path d="M8.65 22c.21-.66.45-1.32.57-2"></path>
-            <path d="M9 6.8a6 6 0 0 1 9 5.2v2"></path>
+        <button type="button" id="faceScanBtn" class="pad-key pad-fn" data-k="face" aria-label="Face Recognition">
+          <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 8V6a2 2 0 0 1 2-2h2"></path>
+            <path d="M4 16v2a2 2 0 0 0 2 2h2"></path>
+            <path d="M16 4h2a2 2 0 0 1 2 2v2"></path>
+            <path d="M16 20h2a2 2 0 0 0 2-2v-2"></path>
+            <circle cx="9" cy="10" r="0.8" fill="currentColor"></circle>
+            <circle cx="15" cy="10" r="0.8" fill="currentColor"></circle>
+            <path d="M12 10v3h-1"></path>
+            <path d="M9.5 15.5c.8.8 1.6 1.2 2.5 1.2s1.7-.4 2.5-1.2"></path>
           </svg>
         </button>
         <button type="button" class="pad-key" data-k="0">0</button>
@@ -68,13 +69,17 @@
           </svg>
         </button>
       </div>
+
+      <div id="enrollCancelWrap" class="enroll-cancel-wrap hidden">
+        <button id="enrollCancelBtn" type="button" class="btn-pill btn-md enroll-cancel-btn">Cancel Setup</button>
+      </div>
     </div>
   </div>
 
   <!-- Main App Shell -->
   <div id="appShell" class="app-shell">
 
-    <!-- Compact Top Header (48px) -->
+    <!-- Live Color Gradient Header -->
     <header class="app-header">
       <div class="header-left">
         <div class="app-mark">
@@ -110,21 +115,7 @@
       </div>
 
       <!-- Slim Monthly Spending Bar (Tap for Full Stats) -->
-      <button id="spendBarCard" class="spend-bar-card" type="button">
-        <div class="spend-bar-head">
-          <div class="spend-left">
-            <span id="spendMonthLabel" class="spend-label">Expenses</span>
-            <span id="spendMonthTotal" class="spend-total">₹0</span>
-          </div>
-          <div class="spend-right">
-            <span id="spendTxCount" class="spend-count">0 entries</span>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="9 18 15 12 9 6"></polyline>
-            </svg>
-          </div>
-        </div>
-        <div id="spendSegs" class="spend-segs"></div>
-      </button>
+      <button id="spendBarCard" class="spend-bar-card" type="button"></button>
 
       <!-- History Filter Pills -->
       <div id="filterRow" class="filter-row">
@@ -148,7 +139,7 @@
     <!-- Transaction & Command Feed -->
     <main id="feedList" class="feed-list" aria-live="polite"></main>
 
-    <!-- Bottom Input Dock -->
+    <!-- Floating Frosted Glass Input Dock -->
     <footer class="input-dock">
       <div id="pastDateBar" class="past-date-bar hidden">
         <span class="past-tag">Past Entry</span>
@@ -347,17 +338,25 @@
           <input id="importFileInput" type="file" accept=".json,application/json,text/plain" class="hidden" />
         </div>
 
-        <!-- Security Section -->
+        <!-- Security Section (Face Recognition + 4-Digit PIN) -->
         <div class="set-section">
-          <div class="set-head"><span>Security</span></div>
+          <div class="set-head">
+            <span>Face Recognition &amp; PIN</span>
+            <span id="faceStatusBadge" class="status-pill">Not Set Up</span>
+          </div>
+          <p class="field-hint">Offline front-camera Face ID stored only on this device. 4-digit PIN works anytime as fallback.</p>
+          <div class="pill-wrap">
+            <button id="enrollFaceBtn" type="button" class="btn-pill btn-sm btn-primary">Register Face ID</button>
+            <button id="clearFaceBtn" type="button" class="btn-pill btn-sm btn-danger">Remove Face</button>
+          </div>
+          <label class="toggle-row">
+            <span>Auto Face Scan on Lock</span>
+            <input id="faceToggle" type="checkbox" checked />
+          </label>
           <div class="pin-set-row">
             <input id="pinNewInput" type="password" inputmode="numeric" maxlength="4" class="text-field" placeholder="New 4-digit PIN" />
             <button id="savePinBtn" type="button" class="btn-pill btn-sm btn-primary">Set PIN</button>
           </div>
-          <label class="toggle-row">
-            <span>Fingerprint Unlock</span>
-            <input id="bioToggle" type="checkbox" checked />
-          </label>
         </div>
 
         <!-- Appearance Customization -->
@@ -385,11 +384,11 @@
           <div class="color-grid">
             <label class="color-item">
               <span>Input Color</span>
-              <input id="colInput" type="color" value="#4F46E5" />
+              <input id="colInput" type="color" value="#111318" />
             </label>
             <label class="color-item">
               <span>Output Accent</span>
-              <input id="colOutput" type="color" value="#6366F1" />
+              <input id="colOutput" type="color" value="#10B981" />
             </label>
             <label class="color-item">
               <span>Credit Color</span>
