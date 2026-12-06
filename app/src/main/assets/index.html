@@ -16,16 +16,31 @@
 
   <!-- Pure-Black 3D Wireframe Face Recognition + 4-Digit PIN Lock Screen -->
   <div id="lockScreen" class="lock-screen" aria-modal="true">
+    <div id="lowLightHalo" class="low-light-halo" aria-hidden="true"></div>
+
     <div class="lock-card">
       <div class="lock-brand">
         <button id="faceMeshTrigger" type="button" class="face-stage" aria-label="Scan face to unlock">
+          <svg class="enroll-ring-svg" viewBox="0 0 220 220" aria-hidden="true">
+            <circle class="enroll-ring-bg" cx="110" cy="110" r="102"></circle>
+            <circle id="enrollRingProg" class="enroll-ring-prog" cx="110" cy="110" r="102"></circle>
+          </svg>
           <canvas id="faceMeshCanvas" class="face-canvas" width="420" height="440"></canvas>
           <span class="scan-corner sc-tl"></span>
           <span class="scan-corner sc-tr"></span>
           <span class="scan-corner sc-bl"></span>
           <span class="scan-corner sc-br"></span>
         </button>
-        <div id="faceStatusPill" class="face-status-pill">FACE ID</div>
+
+        <div id="enrollStepsBar" class="enroll-steps-bar hidden" aria-hidden="true">
+          <span class="e-step" data-step="0">Center</span>
+          <span class="e-step" data-step="1">Left</span>
+          <span class="e-step" data-step="2">Right</span>
+          <span class="e-step" data-step="3">Up</span>
+          <span class="e-step" data-step="4">Down</span>
+        </div>
+
+        <div id="faceStatusPill" class="face-status-pill">3D FACE ID</div>
         <div id="lockTitle" class="lock-title">VaultFlow Locked</div>
         <div id="lockHint" class="lock-hint">Enter 4-digit PIN</div>
       </div>
@@ -338,16 +353,17 @@
           <input id="importFileInput" type="file" accept=".json,application/json,text/plain" class="hidden" />
         </div>
 
-        <!-- Security Section (Face Recognition + 4-Digit PIN) -->
+        <!-- Security Section (5-Angle 3D Face ID + Adaptive Learning + 4-Digit PIN) -->
         <div class="set-section">
           <div class="set-head">
-            <span>Face Recognition &amp; PIN</span>
+            <span>3D Face Recognition &amp; PIN</span>
             <span id="faceStatusBadge" class="status-pill">Not Set Up</span>
           </div>
-          <p class="field-hint">Offline front-camera Face ID stored only on this device. 4-digit PIN works anytime as fallback.</p>
+          <p id="faceLearnedMeta" class="field-hint">5-angle offline Face ID adapts automatically to beard, lighting, and skin tone changes. 4-digit PIN works anytime.</p>
           <div class="pill-wrap">
-            <button id="enrollFaceBtn" type="button" class="btn-pill btn-sm btn-primary">Register Face ID</button>
-            <button id="clearFaceBtn" type="button" class="btn-pill btn-sm btn-danger">Remove Face</button>
+            <button id="enrollFaceBtn" type="button" class="btn-pill btn-sm btn-primary">3D Face Setup</button>
+            <button id="addFaceLookBtn" type="button" class="btn-pill btn-sm btn-ghost hidden">Add Current Look</button>
+            <button id="clearFaceBtn" type="button" class="btn-pill btn-sm btn-danger hidden">Remove Face</button>
           </div>
           <label class="toggle-row">
             <span>Auto Face Scan on Lock</span>
