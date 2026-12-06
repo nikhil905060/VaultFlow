@@ -616,17 +616,28 @@
   }
 
   function refreshFaceSettings() {
+    var stats = VF.lock.getStats();
+    var enrolled = !!stats.enrolled;
     var badge = $('faceStatusBadge');
-    var clearBtn = $('clearFaceBtn');
+    var meta = $('faceLearnedMeta');
     var enrollBtn = $('enrollFaceBtn');
-    var enrolled = VF.lock.isFaceEnrolled();
+    var addLookBtn = $('addFaceLookBtn');
+    var clearBtn = $('clearFaceBtn');
 
     if (badge) {
       badge.textContent = enrolled ? 'Active' : 'Not Set Up';
       badge.className = 'status-pill ' + (enrolled ? 'ok' : 'warn');
     }
+    if (meta) {
+      meta.textContent = enrolled
+        ? ('Base: ' + (stats.baseCount || 5) + ' angles · Learned: ' + (stats.learnedCount || 0) + '/14 looks. Adapts automatically to beard, tan & lighting.')
+        : '5-angle offline Face ID adapts automatically to beard, lighting, and skin tone changes. 4-digit PIN works anytime.';
+    }
     if (enrollBtn) {
-      enrollBtn.textContent = enrolled ? 'Re-scan Face ID' : 'Register Face ID';
+      enrollBtn.textContent = enrolled ? 'Redo 3D Setup' : '3D Face Setup';
+    }
+    if (addLookBtn) {
+      addLookBtn.classList.toggle('hidden', !enrolled);
     }
     if (clearBtn) {
       clearBtn.classList.toggle('hidden', !enrolled);
@@ -990,9 +1001,13 @@
       }
     });
 
-    // Face Recognition & PIN Controls
+    // 3D Face Recognition & Adaptive Look Controls
     $('enrollFaceBtn').addEventListener('click', function () {
       VF.lock.startEnroll();
+    });
+
+    $('addFaceLookBtn').addEventListener('click', function () {
+      VF.lock.startAddLook();
     });
 
     $('clearFaceBtn').addEventListener('click', function () {
