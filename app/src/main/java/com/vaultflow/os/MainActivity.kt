@@ -32,6 +32,8 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -44,14 +46,12 @@ import java.io.FileOutputStream
 class MainActivity : FragmentActivity() {
 
     private lateinit var webView: WebView
-    private lateinit var faceAuthManager: FaceAuthManager
     private var speechRecognizer: SpeechRecognizer? = null
     private var isListening = false
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var pageLoaded = false
     private var statusBarHeightDp = 28
     private var navBarHeightDp = 16
-    private var pendingCameraAction: String? = null
 
     private val fileChooserLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -86,25 +86,6 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    private val cameraPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        val action = pendingCameraAction
-        pendingCameraAction = null
-        if (granted) {
-            when (action) {
-                "enroll" -> faceAuthManager.startEnroll()
-                "add_look" -> faceAuthManager.startQuickAddLook()
-                "verify" -> faceAuthManager.startVerify()
-            }
-        } else {
-            emitJs("window.onFaceState && window.onFaceState('failed', 'Camera permission denied');")
-            if (action == "enroll" || action == "add_look") {
-                emitJs("window.onFaceEnrollComplete && window.onFaceEnrollComplete(false, 'Camera permission denied');")
-            }
-        }
-    }
-
     private val autoTxReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == TransactionNotificationService.ACTION_AUTO_TX) {
@@ -123,28 +104,6 @@ class MainActivity : FragmentActivity() {
         val insetsCtrl = WindowCompat.getInsetsController(window, window.decorView)
         insetsCtrl.isAppearanceLightStatusBars = false
         insetsCtrl.isAppearanceLightNavigationBars = true
-
-        faceAuthManager = FaceAuthManager(
-            context = this,
-            lifecycleOwner = this,
-            listener = object : FaceAuthManager.Listener {
-                override fun onFaceState(state: String, message: String) {
-                    emitJs("window.onFaceState && window.onFaceState(${JSONObject.quote(state)}, ${JSONObject.quote(message)});")
-                }
-
-                override fun onEnrollProgress(step: Int, total: Int, guide: String) {
-                    emitJs("window.onFaceEnrollProgress && window.onFaceEnrollProgress($step, $total, ${JSONObject.quote(guide)});")
-                }
-
-                override fun onEnrollComplete(success: Boolean, message: String) {
-                    emitJs("window.onFaceEnrollComplete && window.onFaceEnrollComplete($success, ${JSONObject.quote(message)});")
-                }
-
-                override fun onLowLight(isDark: Boolean) {
-                    emitJs("window.onFaceLowLight && window.onFaceLowLight($isDark);")
-                }
-            }
-        )
 
         val rootContainer = FrameLayout(this)
         webView = WebView(this)
@@ -189,7 +148,7 @@ class MainActivity : FragmentActivity() {
         settings.displayZoomControls = false
 
         webView.overScrollMode = WebView.OVER_SCROLL_NEVER
-        webView.setBackgroundColor(Color.parseColor("#000000"))
+        webView.setBackgroundColor(Color.parseColor("#141E46"))
         webView.addJavascriptInterface(AndroidBridge(), "AndroidNative")
 
         webView.webViewClient = object : WebViewClient() {
@@ -257,11 +216,6 @@ class MainActivity : FragmentActivity() {
         )
     }
 
-    override fun onPause() {
-        faceAuthManager.stop()
-        super.onPause()
-    }
-
     override fun onResume() {
         super.onResume()
         if (pageLoaded) {
@@ -275,7 +229,6 @@ class MainActivity : FragmentActivity() {
             unregisterReceiver(autoTxReceiver)
         } catch (_: Exception) {
         }
-        faceAuthManager.release()
         destroyRecognizer()
         super.onDestroy()
     }
@@ -291,21 +244,6 @@ class MainActivity : FragmentActivity() {
         if (pendingJson != "[]") {
             val escaped = JSONObject.quote(pendingJson)
             emitJs("window.onAutoTransactions && window.onAutoTransactions($escaped);")
-        }
-    }
-
-    private fun requestCameraThen(action: String) {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
-            == PackageManager.PERMISSION_GRANTED
-        ) {
-            when (action) {
-                "enroll" -> faceAuthManager.startEnroll()
-                "add_look" -> faceAuthManager.startQuickAddLook()
-                "verify" -> faceAuthManager.startVerify()
-            }
-        } else {
-            pendingCameraAction = action
-            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
         }
     }
 
@@ -394,48 +332,46 @@ class MainActivity : FragmentActivity() {
     inner class AndroidBridge {
 
         @JavascriptInterface
-        fun isFaceEnrolled(): Boolean {
-            return faceAuthManager.isEnrolled()
+        fun canUseBiometric(): Boolean {
+            val bm = BiometricManager.from(this@MainActivity)
+            val res = bm.canAuthenticate(
+                BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.BIOMETRIC_WEAK
+            )
+            return res == BiometricManager.BIOMETRIC_SUCCESS
         }
 
         @JavascriptInterface
-        fun getFaceStats(): String {
-            return faceAuthManager.getStatsJson()
-        }
+        fun authenticateBiometric() {
+            runOnUiThread {
+                if (!canUseBiometric()) {
+                    emitJs("window.onBiometricResult && window.onBiometricResult(false, 'Fingerprint not available');")
+                    return@runOnUiThread
+                }
+                val executor = ContextCompat.getMainExecutor(this@MainActivity)
+                val prompt = BiometricPrompt(
+                    this@MainActivity,
+                    executor,
+                    object : BiometricPrompt.AuthenticationCallback() {
+                        override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                            emitJs("window.onBiometricResult && window.onBiometricResult(true, 'Unlocked');")
+                        }
 
-        @JavascriptInterface
-        fun startFaceAuth() {
-            runOnUiThread { requestCameraThen("verify") }
-        }
+                        override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                            emitJs("window.onBiometricResult && window.onBiometricResult(false, ${JSONObject.quote(errString.toString())});")
+                        }
 
-        @JavascriptInterface
-        fun startFaceEnroll() {
-            runOnUiThread { requestCameraThen("enroll") }
-        }
-
-        @JavascriptInterface
-        fun startAddFaceLook() {
-            runOnUiThread { requestCameraThen("add_look") }
-        }
-
-        @JavascriptInterface
-        fun onPinUnlocked(): Boolean {
-            return faceAuthManager.learnFromPinUnlock()
-        }
-
-        @JavascriptInterface
-        fun stopFaceAuth() {
-            faceAuthManager.stop()
-        }
-
-        @JavascriptInterface
-        fun clearFaceData() {
-            faceAuthManager.clearFaceData()
-        }
-
-        @JavascriptInterface
-        fun clearLearnedFaces() {
-            faceAuthManager.clearAdaptiveData()
+                        override fun onAuthenticationFailed() {
+                            emitJs("window.onBiometricResult && window.onBiometricResult(false, 'Fingerprint not recognized');")
+                        }
+                    }
+                )
+                val info = BiometricPrompt.PromptInfo.Builder()
+                    .setTitle("Unlock VaultFlow")
+                    .setSubtitle("Touch fingerprint sensor to unlock")
+                    .setNegativeButtonText("Use PIN")
+                    .build()
+                prompt.authenticate(info)
+            }
         }
 
         @JavascriptInterface
