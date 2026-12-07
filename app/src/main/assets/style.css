@@ -490,7 +490,7 @@ html, body {
 }
 
 /* ==========================================================================
-   STITCHED LEATHER PASSBOOK CARD HOLDER (Adaptive Cognac / Matte Black)
+   STITCHED LEATHER PASSBOOK CARD HOLDER (Exact 3.375 × 2.125 ISO Card Ratio)
    ========================================================================== */
 .deck-wrap {
   padding: 0 16px;
@@ -554,12 +554,17 @@ html, body {
 .pouch-stage {
   position: relative;
   width: 100%;
+  display: flex;
+  justify-content: center;
 }
 
 .leather-holder {
   position: relative;
   width: 100%;
-  height: 142px;
+  max-width: 344px;
+  aspect-ratio: 3.375 / 2.125;
+  height: auto;
+  margin: 0 auto;
   border: none;
   padding: 0;
   background: transparent;
@@ -569,6 +574,12 @@ html, body {
   outline: none;
   user-select: none;
   transition: transform 0.2s var(--ease-bounce);
+}
+
+@media (max-height: 700px) {
+  .leather-holder {
+    max-width: 300px;
+  }
 }
 
 .leather-holder:active {
@@ -603,13 +614,13 @@ html, body {
   pointer-events: none;
 }
 
-/* Peeking colorful card rims tucked inside the slot */
+/* Peeking colorful card rims evenly spaced inside the leather slot */
 .pouch-peek-stack {
   position: absolute;
-  top: 10px;
-  left: 11px;
-  right: 11px;
-  height: 46px;
+  top: 6%;
+  left: 3.8%;
+  right: 3.8%;
+  height: 42%;
   pointer-events: none;
 }
 
@@ -617,23 +628,27 @@ html, body {
   position: absolute;
   left: 0;
   right: 0;
-  height: 36px;
-  border-radius: 11px 11px 4px 4px;
+  height: 62%;
+  border-radius: 12px 12px 4px 4px;
   box-shadow: 0 -2px 6px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.34);
   transition: transform 0.24s var(--ease-spring);
 }
+
+.pouch-peek-card:nth-child(1) { top: 0% !important; }
+.pouch-peek-card:nth-child(2) { top: 14% !important; }
+.pouch-peek-card:nth-child(3) { top: 28% !important; }
 
 .leather-holder:active .pouch-peek-card {
   transform: translateY(-5px);
 }
 
-/* Front leather pocket body with authentic stitched seam */
+/* Front leather pocket body (~76.5% height for even peeking rims) */
 .leather-pocket {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  height: 102px;
+  height: 76.5%;
   border-radius: 5px 5px 20px 20px;
   background:
     radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.11) 0%, transparent 52%),
@@ -648,7 +663,7 @@ html, body {
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
-  padding-bottom: 14px;
+  padding-bottom: 9%;
 }
 
 /* Dashed leather perimeter stitching */
@@ -667,7 +682,7 @@ html, body {
 }
 
 .leather-brand {
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -684,7 +699,7 @@ html, body {
   color: var(--leather-deboss);
   text-shadow: 0 1px 0 var(--leather-deboss-hi);
   opacity: 0.78;
-  margin-top: 4px;
+  margin-top: 5px;
 }
 
 /* Vibrant Card Palettes (Used both in peeking rims and popped-out cards) */
@@ -719,7 +734,7 @@ html, body {
 }
 
 /* ==========================================================================
-   FOCUSED BLURRED WALLET OVERLAY (Popped-Out Fan & Selected Card View)
+   FOCUSED BLURRED WALLET OVERLAY (Exact 3.375 × 2.125 Cards in Fan & Focus)
    ========================================================================== */
 .wallet-overlay {
   position: fixed;
@@ -742,7 +757,7 @@ html, body {
 
 .wo-stage {
   width: 100%;
-  max-width: 440px;
+  max-width: 364px;
   max-height: 100%;
   margin: auto auto 0 auto;
   display: flex;
@@ -792,10 +807,10 @@ html, body {
   background: rgba(255, 255, 255, 0.26);
 }
 
-/* Mode A: Popped-Out Account Selector Fan */
+/* Mode A: Popped-Out Account Selector Fan (True 3.375 × 2.125 Card Stack) */
 .wo-fan-scroll {
   overflow-y: auto;
-  max-height: 62dvh;
+  max-height: 64dvh;
   padding: 6px 2px 14px 2px;
   -webkit-overflow-scrolling: touch;
 }
@@ -807,12 +822,14 @@ html, body {
 
 .wo-fan-card {
   position: relative;
-  height: 122px;
-  border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  padding: 15px 18px;
+  width: 100%;
+  aspect-ratio: 3.375 / 2.125;
+  height: auto;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  padding: 16px 18px;
   color: #FFFFFF;
-  box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  box-shadow: 0 -8px 22px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.32);
   cursor: pointer;
   user-select: none;
   display: flex;
@@ -822,12 +839,13 @@ html, body {
   transition: transform 0.2s var(--ease-spring);
 }
 
+/* Negative margin relative to card width (~63% height - ~18% exposed top strip = -45%) */
 .wo-fan-card + .wo-fan-card {
-  margin-top: -54px;
+  margin-top: -45%;
 }
 
 .wo-fan-card:active {
-  transform: translateY(-6px) scale(0.99);
+  transform: translateY(-10px) scale(0.99);
 }
 
 .wo-fan-card.tucking-out {
@@ -870,17 +888,18 @@ html, body {
 
 .wo-fan-tap-hint {
   font-size: 11.5px;
-  color: rgba(255, 255, 255, 0.72);
+  color: rgba(255, 255, 255, 0.74);
 }
 
-/* Mode B: Focused Popped-Out Account Card View */
+/* Mode B: Focused Popped-Out Account Card View (Exact 3.375 × 2.125 ISO Ratio) */
 .wo-focus-card {
   position: relative;
   width: 100%;
-  height: 196px;
-  border-radius: 22px;
+  aspect-ratio: 3.375 / 2.125;
+  height: auto;
+  border-radius: 18px;
   border: 1px solid rgba(255, 255, 255, 0.28);
-  padding: 17px 18px 16px 18px;
+  padding: 17px 19px 16px 19px;
   color: #FFFFFF;
   box-shadow: 0 22px 48px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.32);
   display: flex;
@@ -936,7 +955,7 @@ html, body {
 }
 
 .wc-balance {
-  font-size: 31px;
+  font-size: 32px;
   font-weight: 700;
   letter-spacing: -0.025em;
   line-height: 1.15;
@@ -969,7 +988,7 @@ html, body {
 .wc-meta-val { font-size: 13px; font-weight: 600; color: #FFFFFF; }
 
 .wc-emblem { display: flex; align-items: center; }
-.wc-circle { width: 21px; height: 21px; border-radius: 50%; }
+.wc-circle { width: 22px; height: 22px; border-radius: 50%; }
 .wc-c1 { background: rgba(255, 255, 255, 0.85); }
 .wc-c2 { background: rgba(255, 255, 255, 0.48); margin-left: -8px; }
 
