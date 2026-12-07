@@ -7,10 +7,115 @@
   var activeCardIndex = 0;
   var commandCards = [];
   var voiceActive = false;
+  var cardAnimating = false;
+  var justAddedTxId = null;
+  var modalCloseTimers = {};
+  var launchAnimTimer = null;
 
   var CAT_COLORS = ['#10B981', '#06B6D4', '#3B82F6', '#8B5CF6', '#F97316', '#EC4899', '#F59E0B', '#64748B'];
 
   function $(id) { return document.getElementById(id); }
+
+  /* ---------- Smooth Bottom-Sheet Open / Close Helpers ---------- */
+  function openModal(id) {
+    var el = $(id);
+    if (!el) return;
+    if (modalCloseTimers[id]) {
+      clearTimeout(modalCloseTimers[id]);
+      modalCloseTimers[id] = null;
+    }
+    var sheet = el.querySelector('.modal-sheet');
+    if (sheet) {
+      sheet.classList.remove('dragging');
+      sheet.style.transform = '';
+    }
+    el.classList.remove('hidden');
+    void el.offsetWidth;
+    el.classList.add('open');
+  }
+
+  function closeModal(id) {
+    var el = $(id);
+    if (!el || el.classList.contains('hidden')) return;
+    var sheet = el.querySelector('.modal-sheet');
+    if (sheet) {
+      sheet.classList.remove('dragging');
+      sheet.style.transform = '';
+    }
+    el.classList.remove('open');
+    clearTimeout(modalCloseTimers[id]);
+    modalCloseTimers[id] = setTimeout(function () {
+      if (!el.classList.contains('open')) {
+        el.classList.add('hidden');
+      }
+      modalCloseTimers[id] = null;
+    }, 340);
+  }
+
+  function isModalOpen(id) {
+    var el = $(id);
+    return !!(el && !el.classList.contains('hidden') && el.classList.contains('open'));
+  }
+
+  function bindSheetSwipeToClose(modalId) {
+    var backdrop = $(modalId);
+    if (!backdrop) return;
+    var sheet = backdrop.querySelector('.modal-sheet');
+    var head = backdrop.querySelector('.modal-head');
+    if (!sheet || !head) return;
+
+    var startY = 0;
+    var curDy = 0;
+    var dragging = false;
+
+    head.addEventListener('touchstart', function (e) {
+      if (!e.touches || !e.touches[0]) return;
+      if (e.target.closest('button')) return;
+      if (modalId === 'setupModal' && !VF.state.setupComplete) return;
+      startY = e.touches[0].clientY;
+      curDy = 0;
+      dragging = true;
+      sheet.classList.add('dragging');
+    }, { passive: true });
+
+    head.addEventListener('touchmove', function (e) {
+      if (!dragging || !e.touches || !e.touches[0]) return;
+      var dy = e.touches[0].clientY - startY;
+      if (dy > 0) {
+        curDy = dy;
+        sheet.style.transform = 'translate3d(0,' + dy + 'px,0)';
+      } else {
+        curDy = 0;
+        sheet.style.transform = 'translate3d(0,0,0)';
+      }
+    }, { passive: true });
+
+    head.addEventListener('touchend', function () {
+      if (!dragging) return;
+      dragging = false;
+      sheet.classList.remove('dragging');
+      if (curDy > 72) {
+        closeModal(modalId);
+      } else {
+        sheet.style.transform = '';
+      }
+      curDy = 0;
+    }, { passive: true });
+  }
+
+  /* ---------- Staggered App Launch Choreography ---------- */
+  function playLaunchAnim() {
+    var shell = $('appShell');
+    if (!shell) return;
+    clearTimeout(launchAnimTimer);
+    shell.classList.remove('app-entering');
+    void shell.offsetWidth;
+    shell.classList.add('app-entering');
+    renderFeed(true);
+    launchAnimTimer = setTimeout(function () {
+      shell.classList.remove('app-entering');
+    }, 760);
+  }
 
   /* ---------- Header Controls ---------- */
   function renderHeaderControls() {
@@ -24,7 +129,7 @@
     }
   }
 
-  /* ---------- Reference-Proportioned Stacked Wallet Cards ---------- */
+  /* ---------- Interactive Slide-to-Back Stacked Wallet Cards ---------- */
   /* Strictly view-only: switching cards NEVER filters feed or changes default payment account */
   function buildCardDescriptors() {
     var s = VF.state;
@@ -83,7 +188,7 @@
     return cards;
   }
 
-  function renderCards() {
+  function renderCards(opts) {
     var track = $('cardTrack');
     var dots = $('cardDots');
     if (!track || !dots) return;
@@ -96,17 +201,20 @@
     var next1 = len > 1 ? cards[(activeCardIndex + 1) % len] : null;
     var next2 = len > 2 ? cards[(activeCardIndex + 2) % len] : null;
 
+    var promoteClass = (opts && opts.promoted) ? ' promote-in' : '';
+    var tuckClass = (opts && opts.promoted) ? ' tuck-in' : '';
+
     var html = [];
 
     if (next2) {
-      html.push('<div class="stack-card stack-peek-2 ' + next2.toneClass + '" data-cycle-card="1"></div>');
+      html.push('<div class="stack-card stack-peek-2 ' + next2.toneClass + tuckClass + '" data-cycle-card="1"></div>');
     }
     if (next1) {
       html.push('<div class="stack-card stack-peek-1 ' + next1.toneClass + '" data-cycle-card="1"></div>');
     }
 
     html.push(
-      '<div class="stack-card stack-front ' + cur.toneClass + '">' +
+      '<div class="stack-card stack-front ' + cur.toneClass + promoteClass + '">' +
         '<div class="wc-top">' +
           '<span class="wc-tag">' + VF.esc(cur.tag) + '</span>' +
           '<button type="button" class="wc-add-btn" data-add-acc="1" aria-label="Add new account">' + VF.svg('plus') + '</button>' +
@@ -136,15 +244,61 @@
     }).join('');
   }
 
-  function cycleCard(step) {
+  function animateCardCycle(step, exitDirection) {
     var total = buildCardDescriptors().length;
-    if (total <= 1) return;
-    activeCardIndex = (activeCardIndex + step + total) % total;
+    if (total <= 1 || cardAnimating) return;
+
+    var track = $('cardTrack');
+    var front = track ? track.querySelector('.stack-front') : null;
+    var peek1 = track ? track.querySelector('.stack-peek-1') : null;
+    var peek2 = track ? track.querySelector('.stack-peek-2') : null;
+
+    if (!front) {
+      activeCardIndex = (activeCardIndex + step + total) % total;
+      renderCards({ promoted: true });
+      return;
+    }
+
+    cardAnimating = true;
     VF.native.vibrate(8);
-    renderCards();
+
+    front.classList.remove('no-trans', 'promote-in');
+    front.style.transform = '';
+    front.style.opacity = '';
+    void front.offsetWidth;
+
+    var dir = exitDirection || (step >= 0 ? 'left' : 'right');
+    front.classList.add(dir === 'left' ? 'exit-left' : 'exit-right');
+
+    if (peek1) {
+      peek1.classList.remove('no-trans');
+      peek1.style.transform = '';
+      peek1.style.opacity = '';
+      peek1.classList.add('rising-to-front');
+    }
+    if (peek2) {
+      peek2.classList.remove('no-trans');
+      peek2.style.transform = '';
+      peek2.style.opacity = '';
+      peek2.classList.add('rising-to-peek1');
+    }
+
+    setTimeout(function () {
+      activeCardIndex = (activeCardIndex + step + total) % total;
+      renderCards({ promoted: true });
+      cardAnimating = false;
+    }, 265);
   }
 
-  /* ---------- Tick-Track Monthly Spending Bar (Live Gradient) ---------- */
+  function jumpToCardIndex(targetIdx) {
+    var total = buildCardDescriptors().length;
+    if (total <= 1 || cardAnimating || targetIdx === activeCardIndex) return;
+    var dir = targetIdx > activeCardIndex ? 'left' : 'right';
+    var step = targetIdx - activeCardIndex;
+    animateCardCycle(step, dir);
+  }
+
+  /* ---------- Tick-Track Monthly Spending Bar ---------- */
   function renderMonthlyBar() {
     var card = $('spendBarCard');
     if (!card) return;
@@ -218,7 +372,7 @@
     return h12 + ':' + String(d.getMinutes()).padStart(2, '0') + ' ' + ap;
   }
 
-  function renderFeed() {
+  function renderFeed(staggerRows) {
     var feed = $('feedList');
     if (!feed) return;
     var html = [];
@@ -244,6 +398,7 @@
         '</div>'
       );
       feed.innerHTML = html.join('');
+      justAddedTxId = null;
       return;
     }
 
@@ -257,6 +412,8 @@
 
       var rows = [];
       var lastDayKey = '';
+      var rowAnimIdx = 0;
+
       list.forEach(function (tx) {
         var dayKey = VF.todayKey(tx.tsMs);
         if (dayKey !== lastDayKey) {
@@ -285,8 +442,18 @@
         var subTime = formatShortTime(tx.tsMs) + ' · #' + tx.id;
         var rightSub = tx.category + ' · ' + tx.accountName;
 
+        var extraClass = '';
+        var delayStyle = '';
+        if (justAddedTxId && tx.id === justAddedTxId) {
+          extraClass = ' tx-just-added';
+        } else if (staggerRows && rowAnimIdx < 12) {
+          extraClass = ' anim-in';
+          delayStyle = ' style="animation-delay:' + (rowAnimIdx * 28) + 'ms;"';
+        }
+        rowAnimIdx++;
+
         rows.push(
-          '<div class="tx-row" data-tx-id="' + tx.id + '">' +
+          '<div class="tx-row' + extraClass + '" data-tx-id="' + tx.id + '"' + delayStyle + '>' +
             '<div class="tx-icon ' + iconClass + '">' + iconSvg + '</div>' +
             '<div class="tx-main">' +
               '<div class="tx-title">' + VF.esc(title) + '</div>' +
@@ -304,13 +471,14 @@
     }
 
     feed.innerHTML = html.join('');
+    justAddedTxId = null;
   }
 
-  function renderAll() {
+  function renderAll(staggerRows) {
     renderHeaderControls();
     renderCards();
     renderMonthlyBar();
-    renderFeed();
+    renderFeed(!!staggerRows);
   }
 
   /* ---------- Wallet Setup Modal ---------- */
@@ -331,9 +499,8 @@
   }
 
   function openSetupModal(isFirstLaunch) {
-    var modal = $('setupModal');
     var list = $('setupAccountsList');
-    if (!modal || !list) return;
+    if (!list) return;
     list.innerHTML = '';
 
     var accs = (VF.state.upiAccounts && VF.state.upiAccounts.length > 0)
@@ -344,7 +511,7 @@
     $('setupCashInput').value = VF.state.cashBalance || 0;
     $('setupPinInput').value = '';
     $('setupCancelBtn').classList.toggle('hidden', !!isFirstLaunch);
-    modal.classList.remove('hidden');
+    openModal('setupModal');
   }
 
   function saveSetupModal() {
@@ -380,8 +547,8 @@
     }
 
     VF.storage.save(true);
-    $('setupModal').classList.add('hidden');
-    renderAll();
+    closeModal('setupModal');
+    renderAll(true);
     VF.toast('Wallets saved');
   }
 
@@ -389,8 +556,8 @@
   function openAddAccountModal() {
     $('newAccName').value = '';
     $('newAccBal').value = '0';
-    $('addAccModal').classList.remove('hidden');
-    setTimeout(function () { $('newAccName').focus(); }, 60);
+    openModal('addAccModal');
+    setTimeout(function () { $('newAccName').focus(); }, 280);
   }
 
   function saveAddAccount() {
@@ -416,8 +583,8 @@
     });
     VF.state.setupComplete = true;
     VF.storage.save(true);
-    $('addAccModal').classList.add('hidden');
-    renderAll();
+    closeModal('addAccModal');
+    renderAll(false);
     VF.toast('Added ' + name);
   }
 
@@ -463,7 +630,8 @@
     $('editFriend').value = friendVal;
 
     syncEditFriendVisibility();
-    $('editModal').classList.remove('hidden');
+    VF.native.vibrate(8);
+    openModal('editModal');
   }
 
   function saveEditModal() {
@@ -531,16 +699,17 @@
     }
 
     VF.ledger.updateTransaction(id, patch);
-    $('editModal').classList.add('hidden');
-    renderAll();
+    justAddedTxId = id;
+    closeModal('editModal');
+    renderAll(false);
     VF.toast('Updated #' + id);
   }
 
   function deleteEditModal() {
     var id = parseInt($('editTxId').value, 10);
     VF.ledger.deleteTransaction(id);
-    $('editModal').classList.add('hidden');
-    renderAll();
+    closeModal('editModal');
+    renderAll(false);
     VF.toast('Deleted #' + id);
   }
 
@@ -603,7 +772,7 @@
     parts.push('</div>');
 
     body.innerHTML = parts.join('');
-    $('statsModal').classList.remove('hidden');
+    openModal('statsModal');
   }
 
   /* ---------- Settings & Appearance Modal ---------- */
@@ -649,7 +818,7 @@
     $('colOutput').value = VF.prefs.colOutput;
     $('colCredit').value = VF.prefs.colCredit;
     $('colDebit').value = VF.prefs.colDebit;
-    $('settingsModal').classList.remove('hidden');
+    openModal('settingsModal');
   }
 
   /* ---------- Submit Input Dock ---------- */
@@ -682,6 +851,10 @@
       $('pastDateInput').value = '';
     }
 
+    if (res.tx && res.tx.id) {
+      justAddedTxId = res.tx.id;
+    }
+
     if (res.card) {
       commandCards.unshift(res.card);
       if (commandCards.length > 3) commandCards.pop();
@@ -690,9 +863,9 @@
       VF.toast(res.toast);
     }
 
-    renderAll();
+    renderAll(false);
     var feed = $('feedList');
-    if (feed) feed.scrollTop = 0;
+    if (feed) feed.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   /* ---------- Native Voice & Auto-Tx Callbacks ---------- */
@@ -727,7 +900,10 @@
     if (!VF.state) return;
     var count = VF.ledger.ingestAutoTransactions(jsonString);
     if (count > 0) {
-      renderAll();
+      if (VF.state.transactions.length > 0) {
+        justAddedTxId = VF.state.transactions[0].id;
+      }
+      renderAll(false);
       VF.toast('Auto-detected ' + count + (count === 1 ? ' transaction' : ' transactions'));
     }
   };
@@ -745,10 +921,9 @@
   window.handleAndroidBack = function () {
     var modals = ['editModal', 'addAccModal', 'statsModal', 'settingsModal', 'setupModal'];
     for (var i = 0; i < modals.length; i++) {
-      var el = $(modals[i]);
-      if (el && !el.classList.contains('hidden')) {
+      if (isModalOpen(modals[i])) {
         if (modals[i] === 'setupModal' && !VF.state.setupComplete) return true;
-        el.classList.add('hidden');
+        closeModal(modals[i]);
         return true;
       }
     }
@@ -759,12 +934,25 @@
   function bindEvents() {
     $('maskBtn').addEventListener('click', function () {
       VF.appear.set({ mask: !VF.prefs.mask });
-      renderAll();
+      renderAll(false);
+      var shell = $('appShell');
+      if (shell) {
+        shell.classList.remove('mask-pulse');
+        void shell.offsetWidth;
+        shell.classList.add('mask-pulse');
+        setTimeout(function () { shell.classList.remove('mask-pulse'); }, 280);
+      }
     });
 
     $('themeBtn').addEventListener('click', function () {
+      var btn = $('themeBtn');
       VF.appear.set({ theme: VF.prefs.theme === 'dark' ? 'light' : 'dark' });
       renderHeaderControls();
+      if (btn) {
+        btn.classList.remove('spin-pop');
+        void btn.offsetWidth;
+        btn.classList.add('spin-pop');
+      }
     });
 
     $('lockNowBtn').addEventListener('click', function () {
@@ -773,25 +961,105 @@
 
     $('settingsBtn').addEventListener('click', openSettingsModal);
 
-    // Stacked Card Deck: swipe left/right or tap to cycle
+    // Interactive Finger-Tracking Slide-to-Back Card Deck
     var track = $('cardTrack');
-    var touchStartX = 0;
-    var touchStartY = 0;
+    var dragStartX = 0;
+    var dragStartY = 0;
+    var dragDx = 0;
+    var isDraggingCard = false;
+    var dragLockedHorizontal = false;
+    var suppressNextCardClick = false;
+    var dragFrontEl = null;
+    var dragPeek1El = null;
+    var dragPeek2El = null;
 
     track.addEventListener('touchstart', function (e) {
-      if (!e.touches || !e.touches[0]) return;
-      touchStartX = e.touches[0].clientX;
-      touchStartY = e.touches[0].clientY;
+      if (cardAnimating || !e.touches || !e.touches[0]) return;
+      if (e.target.closest('[data-add-acc]')) return;
+      dragFrontEl = track.querySelector('.stack-front');
+      if (!dragFrontEl) return;
+      dragPeek1El = track.querySelector('.stack-peek-1');
+      dragPeek2El = track.querySelector('.stack-peek-2');
+      dragStartX = e.touches[0].clientX;
+      dragStartY = e.touches[0].clientY;
+      dragDx = 0;
+      isDraggingCard = true;
+      dragLockedHorizontal = false;
     }, { passive: true });
 
-    track.addEventListener('touchend', function (e) {
-      if (!e.changedTouches || !e.changedTouches[0]) return;
-      var dx = e.changedTouches[0].clientX - touchStartX;
-      var dy = e.changedTouches[0].clientY - touchStartY;
-      if (Math.abs(dx) > 34 && Math.abs(dx) > Math.abs(dy)) {
-        cycleCard(dx < 0 ? 1 : -1);
+    track.addEventListener('touchmove', function (e) {
+      if (!isDraggingCard || !dragFrontEl || !e.touches || !e.touches[0]) return;
+      var dx = e.touches[0].clientX - dragStartX;
+      var dy = e.touches[0].clientY - dragStartY;
+
+      if (!dragLockedHorizontal) {
+        if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 10) {
+          isDraggingCard = false;
+          return;
+        }
+        if (Math.abs(dx) > 8) {
+          dragLockedHorizontal = true;
+          dragFrontEl.classList.add('no-trans');
+          if (dragPeek1El) dragPeek1El.classList.add('no-trans');
+          if (dragPeek2El) dragPeek2El.classList.add('no-trans');
+        } else {
+          return;
+        }
+      }
+
+      dragDx = dx;
+      var progress = Math.min(1, Math.abs(dx) / 150);
+      var rot = Math.max(-12, Math.min(12, dx * 0.052));
+      var liftY = -progress * 8;
+
+      dragFrontEl.style.transform = 'translate3d(' + dx + 'px,' + liftY + 'px,0) rotate(' + rot + 'deg) scale(' + (1 - progress * 0.04) + ')';
+      dragFrontEl.style.opacity = String(1 - progress * 0.35);
+
+      if (dragPeek1El) {
+        dragPeek1El.style.transform = 'translate3d(0,' + (progress * 6) + 'px,0) scale(' + (1 + progress * 0.042) + ')';
+        dragPeek1El.style.opacity = String(0.94 + progress * 0.06);
+      }
+      if (dragPeek2El) {
+        dragPeek2El.style.transform = 'translate3d(0,' + (progress * 6) + 'px,0) scale(' + (1 + progress * 0.043) + ')';
+        dragPeek2El.style.opacity = String(0.78 + progress * 0.16);
       }
     }, { passive: true });
+
+    function finishCardDrag() {
+      if (!isDraggingCard) return;
+      isDraggingCard = false;
+
+      if (!dragLockedHorizontal) return;
+      suppressNextCardClick = true;
+      setTimeout(function () { suppressNextCardClick = false; }, 160);
+
+      if (Math.abs(dragDx) > 52) {
+        var dir = dragDx < 0 ? 'left' : 'right';
+        var step = dragDx < 0 ? 1 : -1;
+        animateCardCycle(step, dir);
+      } else {
+        // Spring back smoothly if drag was below threshold
+        if (dragFrontEl) {
+          dragFrontEl.classList.remove('no-trans');
+          dragFrontEl.style.transform = '';
+          dragFrontEl.style.opacity = '';
+        }
+        if (dragPeek1El) {
+          dragPeek1El.classList.remove('no-trans');
+          dragPeek1El.style.transform = '';
+          dragPeek1El.style.opacity = '';
+        }
+        if (dragPeek2El) {
+          dragPeek2El.classList.remove('no-trans');
+          dragPeek2El.style.transform = '';
+          dragPeek2El.style.opacity = '';
+        }
+      }
+      dragDx = 0;
+    }
+
+    track.addEventListener('touchend', finishCardDrag, { passive: true });
+    track.addEventListener('touchcancel', finishCardDrag, { passive: true });
 
     track.addEventListener('click', function (e) {
       var addBtn = e.target.closest('[data-add-acc]');
@@ -800,17 +1068,17 @@
         openAddAccountModal();
         return;
       }
+      if (suppressNextCardClick) return;
       if (e.target.closest('[data-cycle-card]') || e.target.closest('.stack-front')) {
-        cycleCard(1);
+        animateCardCycle(1, 'left');
       }
     });
 
     $('cardDots').addEventListener('click', function (e) {
       var dot = e.target.closest('[data-dot-idx]');
       if (!dot) return;
-      activeCardIndex = parseInt(dot.getAttribute('data-dot-idx'), 10) || 0;
-      VF.native.vibrate(6);
-      renderCards();
+      var targetIdx = parseInt(dot.getAttribute('data-dot-idx'), 10) || 0;
+      jumpToCardIndex(targetIdx);
     });
 
     $('spendBarCard').addEventListener('click', function () {
@@ -827,7 +1095,7 @@
         el.classList.toggle('active', el.getAttribute('data-filter') === f);
       });
       $('pickDateLabel').textContent = 'Pick Date';
-      renderFeed();
+      renderFeed(true);
     });
 
     $('pickDateInput').addEventListener('change', function (e) {
@@ -839,7 +1107,7 @@
         el.classList.toggle('active', el.getAttribute('data-filter') === 'date');
       });
       $('pickDateLabel').textContent = val;
-      renderFeed();
+      renderFeed(true);
     });
 
     $('duesQuickBtn').addEventListener('click', function () {
@@ -851,7 +1119,7 @@
       if (closeCard) {
         var idx = parseInt(closeCard.getAttribute('data-close-card'), 10);
         commandCards.splice(idx, 1);
-        renderFeed();
+        renderFeed(false);
         return;
       }
       var row = e.target.closest('.tx-row');
@@ -894,23 +1162,27 @@
       else VF.native.startVoice();
     });
 
+    // Setup Modal
     $('setupAddAccBtn').addEventListener('click', function () { addSetupAccountRow('', 0); });
     $('setupSaveBtn').addEventListener('click', saveSetupModal);
-    $('setupCancelBtn').addEventListener('click', function () { $('setupModal').classList.add('hidden'); });
+    $('setupCancelBtn').addEventListener('click', function () { closeModal('setupModal'); });
     $('setupImportBtn').addEventListener('click', function () {
       VF.lock.suppressBriefly(45000);
       $('importFileInput').click();
     });
 
+    // Add Account Modal
     $('addAccSaveBtn').addEventListener('click', saveAddAccount);
-    $('addAccCancelBtn').addEventListener('click', function () { $('addAccModal').classList.add('hidden'); });
+    $('addAccCancelBtn').addEventListener('click', function () { closeModal('addAccModal'); });
 
+    // Edit Modal
     $('editType').addEventListener('change', syncEditFriendVisibility);
     $('editSaveBtn').addEventListener('click', saveEditModal);
     $('editDeleteBtn').addEventListener('click', deleteEditModal);
-    $('editCancelBtn').addEventListener('click', function () { $('editModal').classList.add('hidden'); });
+    $('editCancelBtn').addEventListener('click', function () { closeModal('editModal'); });
 
-    $('statsCloseBtn').addEventListener('click', function () { $('statsModal').classList.add('hidden'); });
+    // Stats Modal
+    $('statsCloseBtn').addEventListener('click', function () { closeModal('statsModal'); });
     $('statsBody').addEventListener('click', function (e) {
       var btn = e.target.closest('[data-quick-settle]');
       if (!btn) return;
@@ -919,12 +1191,13 @@
       if (res && res.error) VF.toast(res.error, true);
       else if (res && res.toast) {
         VF.toast(res.toast);
-        renderAll();
+        renderAll(false);
         openStatsModal($('statsTitle').textContent === 'Friends & Dues');
       }
     });
 
-    $('settingsCloseBtn').addEventListener('click', function () { $('settingsModal').classList.add('hidden'); });
+    // Settings Modal
+    $('settingsCloseBtn').addEventListener('click', function () { closeModal('settingsModal'); });
 
     $('openNotifBtn').addEventListener('click', function () {
       VF.lock.suppressBriefly(30000);
@@ -968,9 +1241,9 @@
         if (res.error) {
           VF.toast(res.error, true);
         } else {
-          $('setupModal').classList.add('hidden');
-          $('settingsModal').classList.add('hidden');
-          renderAll();
+          closeModal('setupModal');
+          closeModal('settingsModal');
+          renderAll(true);
           VF.toast(res.toast);
         }
       };
@@ -1034,19 +1307,23 @@
       VF.toast('Appearance reset');
     });
     $('rerunSetupBtn').addEventListener('click', function () {
-      $('settingsModal').classList.add('hidden');
-      openSetupModal(false);
+      closeModal('settingsModal');
+      setTimeout(function () { openSetupModal(false); }, 220);
     });
 
+    // Backdrop tap & swipe-down-to-close on all sheets
     ['addAccModal', 'editModal', 'statsModal', 'settingsModal'].forEach(function (id) {
       $(id).addEventListener('click', function (e) {
-        if (e.target === $(id)) $(id).classList.add('hidden');
+        if (e.target === $(id)) closeModal(id);
       });
+      bindSheetSwipeToClose(id);
     });
+    bindSheetSwipeToClose('setupModal');
   }
 
   VF.ui = {
     renderAll: renderAll,
+    playLaunchAnim: playLaunchAnim,
     openSetupModal: openSetupModal,
     openEditModal: openEditModal,
     openStatsModal: openStatsModal
@@ -1056,7 +1333,7 @@
   document.addEventListener('DOMContentLoaded', function () {
     bindEvents();
     VF.storage.loadAsync().then(function () {
-      renderAll();
+      renderAll(false);
       var pending = VF.native.drainAutoQueue();
       if (pending && pending !== '[]') {
         window.onAutoTransactions(pending);
