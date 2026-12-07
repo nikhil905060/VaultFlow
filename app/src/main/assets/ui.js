@@ -7,14 +7,27 @@
   var activeCardIndex = 0;
   var commandCards = [];
   var voiceActive = false;
-  var cardAnimating = false;
   var justAddedTxId = null;
   var modalCloseTimers = {};
   var launchAnimTimer = null;
 
+  // Leather Card Holder Overlay State
+  var walletOverlayOpen = false;
+  var walletOverlayClosing = false;
+  var walletOverlayMode = 'fan'; // 'fan' | 'focus'
+  var walletOverlayTimer = null;
+
   var CAT_COLORS = ['#10B981', '#06B6D4', '#3B82F6', '#8B5CF6', '#F97316', '#EC4899', '#F59E0B', '#64748B'];
 
   function $(id) { return document.getElementById(id); }
+
+  function svgTuckDown() {
+    return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>';
+  }
+
+  function svgCardsStack() {
+    return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2.5"></rect><path d="M6 4h12"></path></svg>';
+  }
 
   /* ---------- Smooth Bottom-Sheet Open / Close Helpers ---------- */
   function openModal(id) {
@@ -105,6 +118,9 @@
 
   /* ---------- Staggered App Launch Choreography ---------- */
   function playLaunchAnim() {
+    // Always land with cards tucked inside the leather holder after unlock
+    forceHideWalletOverlay();
+
     var shell = $('appShell');
     if (!shell) return;
     clearTimeout(launchAnimTimer);
@@ -129,8 +145,7 @@
     }
   }
 
-  /* ---------- Interactive Slide-to-Back Stacked Wallet Cards ---------- */
-  /* Strictly view-only: switching cards NEVER filters feed or changes default payment account */
+  /* ---------- Wallet Card Descriptors (Strictly View-Only) ---------- */
   function buildCardDescriptors() {
     var s = VF.state;
     var totals = VF.ledger.getTotals();
@@ -146,26 +161,30 @@
     }
 
     cards.push({
-      tag: 'Net Worth · All Wallets',
+      engravedName: 'Total Balance',
+      badgeText: 'Net Worth',
+      tag: 'All Wallets Combined',
       name: 'Total Balance',
       balance: totals.total,
       maskedId: '•••• •••• ••••  NET',
-      toneClass: 'card-tone-0',
+      toneClass: 'vcard-0',
       meta1Lbl: 'Accounts',
       meta1Val: (s.upiAccounts.length + 1) + ' Active',
       meta2Lbl: 'Dues',
       meta2Val: dueVal
     });
 
+    var upiTones = ['vcard-1', 'vcard-2', 'vcard-3', 'vcard-0'];
     s.upiAccounts.forEach(function (acc, idx) {
-      var toneIdx = (idx % 3) + 1;
       var shortCode = String(acc.name || 'UPI').replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 4) || 'UPI';
       cards.push({
+        engravedName: acc.name,
+        badgeText: idx === 0 ? 'Default UPI' : 'UPI / Bank',
         tag: idx === 0 ? 'Primary UPI Account' : 'UPI / Bank Account',
         name: acc.name,
         balance: acc.balance,
         maskedId: '•••• •••• ••••  ' + shortCode,
-        toneClass: 'card-tone-' + toneIdx,
+        toneClass: upiTones[idx % upiTones.length],
         meta1Lbl: 'Account',
         meta1Val: acc.name,
         meta2Lbl: 'Role',
@@ -174,11 +193,13 @@
     });
 
     cards.push({
-      tag: 'Physical Cash Wallet',
+      engravedName: 'Cash Wallet',
+      badgeText: 'Physical',
+      tag: 'Physical Cash in Hand',
       name: 'Cash in Hand',
       balance: s.cashBalance,
       maskedId: '•••• •••• ••••  CASH',
-      toneClass: 'card-tone-cash',
+      toneClass: 'vcard-cash',
       meta1Lbl: 'Wallet',
       meta1Val: 'Offline Cash',
       meta2Lbl: 'Mode',
@@ -188,36 +209,97 @@
     return cards;
   }
 
-  function renderCards(opts) {
+  /* ---------- Stitched Leather Passbook Card Holder ---------- */
+  function renderCards() {
     var track = $('cardTrack');
-    var dots = $('cardDots');
-    if (!track || !dots) return;
+    var countEl = $('pouchCount');
+    if (!track) return;
 
     var cards = buildCardDescriptors();
-    var len = cards.length;
-    if (activeCardIndex >= len) activeCardIndex = 0;
+    if (countEl) countEl.textContent = String(cards.length);
+    if (activeCardIndex >= cards.length) activeCardIndex = 0;
 
+    // Render up to 3 vibrant peeking card rims tucked inside the leather slot
+    var peekCount = Math.min(3, cards.length);
+    var peeksHtml = [];
+    for (var i = 0; i < peekCount; i++) {
+      var topPx = i * 8;
+      peeksHtml.push(
+        '<div class="pouch-peek-card ' + cards[i].toneClass + '" style="top:' + topPx + 'px;z-index:' + (i + 1) + ';"></div>'
+      );
+    }
+
+    track.innerHTML =
+      '<button type="button" id="leatherHolderBtn" class="leather-holder" aria-label="Open wallet card holder">' +
+        '<div class="leather-back"></div>' +
+        '<div class="pouch-peek-stack">' + peeksHtml.join('') + '</div>' +
+        '<div class="leather-pocket">' +
+          '<span class="leather-brand">VaultFlow</span>' +
+          '<span class="leather-tap-cue">Tap to pull cards</span>' +
+        '</div>' +
+      '</button>';
+
+    if (walletOverlayOpen && !walletOverlayClosing) {
+      renderWalletOverlayContent();
+    }
+  }
+
+  /* ---------- Focused Blurred Wallet Overlay (Pop-Out & Tuck-In) ---------- */
+  function renderWalletOverlayContent() {
+    var stage = $('walletOverlayStage');
+    if (!stage) return;
+
+    var cards = buildCardDescriptors();
+    if (activeCardIndex >= cards.length) activeCardIndex = 0;
+
+    if (walletOverlayMode === 'fan') {
+      var fanItems = cards.map(function (c, i) {
+        return (
+          '<div class="wo-fan-card ' + c.toneClass + '" data-select-card="' + i + '" style="animation-delay:' + (i * 40) + 'ms;z-index:' + (i + 1) + ';">' +
+            '<div class="wo-fan-row">' +
+              '<span class="vcard-engraved">' + VF.esc(c.engravedName) + '</span>' +
+              '<span class="vcard-role-pill">' + VF.esc(c.badgeText) + '</span>' +
+            '</div>' +
+            '<div class="wo-fan-tap-hint">Tap to inspect balance</div>' +
+          '</div>'
+        );
+      }).join('');
+
+      stage.innerHTML =
+        '<div class="wo-top-bar">' +
+          '<div>' +
+            '<div class="wo-heading">Select Account</div>' +
+            '<div class="wo-sub">' + cards.length + ' cards in holder · Tap one to view</div>' +
+          '</div>' +
+          '<button type="button" class="wo-hide-pill" data-wo-hide="1">' + svgTuckDown() + '<span>Hide</span></button>' +
+        '</div>' +
+        '<div class="wo-fan-scroll">' +
+          '<div class="wo-fan-stack">' + fanItems + '</div>' +
+        '</div>' +
+        '<button type="button" class="wo-pocket-dock" data-wo-hide="1">' + svgTuckDown() + '<span>Tuck Into Holder</span></button>';
+      return;
+    }
+
+    // Mode B: Focused Popped-Out Card View with Dedicated Hide Button
     var cur = cards[activeCardIndex];
-    var next1 = len > 1 ? cards[(activeCardIndex + 1) % len] : null;
-    var next2 = len > 2 ? cards[(activeCardIndex + 2) % len] : null;
+    var switcherPills = cards.map(function (c, i) {
+      return '<button type="button" class="wo-switch-pill' + (i === activeCardIndex ? ' active' : '') + '" data-switch-card="' + i + '">' + VF.esc(c.engravedName) + '</button>';
+    }).join('');
 
-    var promoteClass = (opts && opts.promoted) ? ' promote-in' : '';
-    var tuckClass = (opts && opts.promoted) ? ' tuck-in' : '';
-
-    var html = [];
-
-    if (next2) {
-      html.push('<div class="stack-card stack-peek-2 ' + next2.toneClass + tuckClass + '" data-cycle-card="1"></div>');
-    }
-    if (next1) {
-      html.push('<div class="stack-card stack-peek-1 ' + next1.toneClass + '" data-cycle-card="1"></div>');
-    }
-
-    html.push(
-      '<div class="stack-card stack-front ' + cur.toneClass + promoteClass + '">' +
+    stage.innerHTML =
+      '<div class="wo-top-bar">' +
+        '<div>' +
+          '<div class="wo-heading">' + VF.esc(cur.name) + '</div>' +
+          '<div class="wo-sub">' + VF.esc(cur.tag) + '</div>' +
+        '</div>' +
+        '<button type="button" class="wo-hide-pill" data-wo-fan="1">' + svgCardsStack() + '<span>All Cards</span></button>' +
+      '</div>' +
+      '<div class="wo-focus-card ' + cur.toneClass + '">' +
         '<div class="wc-top">' +
-          '<span class="wc-tag">' + VF.esc(cur.tag) + '</span>' +
-          '<button type="button" class="wc-add-btn" data-add-acc="1" aria-label="Add new account">' + VF.svg('plus') + '</button>' +
+          '<span class="vcard-engraved">' + VF.esc(cur.engravedName) + '</span>' +
+          '<button type="button" class="wo-card-hide-btn" data-wo-hide="1" aria-label="Hide card into holder">' +
+            svgTuckDown() + '<span>Hide</span>' +
+          '</button>' +
         '</div>' +
         '<div class="wc-mid">' +
           '<div class="wc-sub-label">Available Balance</div>' +
@@ -234,68 +316,69 @@
             '<span class="wc-circle wc-c2"></span>' +
           '</div>' +
         '</div>' +
-      '</div>'
-    );
-
-    track.innerHTML = html.join('');
-
-    dots.innerHTML = cards.map(function (_, i) {
-      return '<span class="c-dot' + (i === activeCardIndex ? ' active' : '') + '" data-dot-idx="' + i + '"></span>';
-    }).join('');
+      '</div>' +
+      '<div class="wo-switcher-row">' + switcherPills + '</div>' +
+      '<button type="button" class="wo-pocket-dock" data-wo-hide="1">' + svgTuckDown() + '<span>Tuck Into Holder</span></button>';
   }
 
-  function animateCardCycle(step, exitDirection) {
-    var total = buildCardDescriptors().length;
-    if (total <= 1 || cardAnimating) return;
+  function openWalletOverlay() {
+    var overlay = $('walletOverlay');
+    if (!overlay) return;
+    clearTimeout(walletOverlayTimer);
+    walletOverlayOpen = true;
+    walletOverlayClosing = false;
+    walletOverlayMode = 'fan';
 
-    var track = $('cardTrack');
-    var front = track ? track.querySelector('.stack-front') : null;
-    var peek1 = track ? track.querySelector('.stack-peek-1') : null;
-    var peek2 = track ? track.querySelector('.stack-peek-2') : null;
+    VF.native.vibrate(10);
+    renderWalletOverlayContent();
+    overlay.classList.remove('hidden');
+    void overlay.offsetWidth;
+    overlay.classList.add('open');
+  }
 
-    if (!front) {
-      activeCardIndex = (activeCardIndex + step + total) % total;
-      renderCards({ promoted: true });
-      return;
-    }
-
-    cardAnimating = true;
+  function closeWalletOverlay() {
+    var overlay = $('walletOverlay');
+    if (!overlay || !walletOverlayOpen || walletOverlayClosing) return;
+    walletOverlayClosing = true;
     VF.native.vibrate(8);
 
-    front.classList.remove('no-trans', 'promote-in');
-    front.style.transform = '';
-    front.style.opacity = '';
-    void front.offsetWidth;
-
-    var dir = exitDirection || (step >= 0 ? 'left' : 'right');
-    front.classList.add(dir === 'left' ? 'exit-left' : 'exit-right');
-
-    if (peek1) {
-      peek1.classList.remove('no-trans');
-      peek1.style.transform = '';
-      peek1.style.opacity = '';
-      peek1.classList.add('rising-to-front');
-    }
-    if (peek2) {
-      peek2.classList.remove('no-trans');
-      peek2.style.transform = '';
-      peek2.style.opacity = '';
-      peek2.classList.add('rising-to-peek1');
+    // Animate popped-out card(s) sliding smoothly back down into the leather pocket
+    var animTargets = overlay.querySelectorAll('.wo-focus-card, .wo-fan-card');
+    for (var i = 0; i < animTargets.length; i++) {
+      animTargets[i].classList.add('tucking-out');
     }
 
+    clearTimeout(walletOverlayTimer);
     setTimeout(function () {
-      activeCardIndex = (activeCardIndex + step + total) % total;
-      renderCards({ promoted: true });
-      cardAnimating = false;
-    }, 265);
+      overlay.classList.remove('open');
+    }, 65);
+
+    walletOverlayTimer = setTimeout(function () {
+      overlay.classList.add('hidden');
+      walletOverlayOpen = false;
+      walletOverlayClosing = false;
+      var holder = $('leatherHolderBtn');
+      if (holder) {
+        holder.classList.remove('pouch-receive');
+        void holder.offsetWidth;
+        holder.classList.add('pouch-receive');
+        setTimeout(function () {
+          var h = $('leatherHolderBtn');
+          if (h) h.classList.remove('pouch-receive');
+        }, 380);
+      }
+    }, 290);
   }
 
-  function jumpToCardIndex(targetIdx) {
-    var total = buildCardDescriptors().length;
-    if (total <= 1 || cardAnimating || targetIdx === activeCardIndex) return;
-    var dir = targetIdx > activeCardIndex ? 'left' : 'right';
-    var step = targetIdx - activeCardIndex;
-    animateCardCycle(step, dir);
+  function forceHideWalletOverlay() {
+    var overlay = $('walletOverlay');
+    clearTimeout(walletOverlayTimer);
+    walletOverlayOpen = false;
+    walletOverlayClosing = false;
+    if (overlay) {
+      overlay.classList.remove('open');
+      overlay.classList.add('hidden');
+    }
   }
 
   /* ---------- Tick-Track Monthly Spending Bar ---------- */
@@ -927,11 +1010,16 @@
         return true;
       }
     }
+    if (walletOverlayOpen) {
+      closeWalletOverlay();
+      return true;
+    }
     return false;
   };
 
   /* ---------- Event Wiring ---------- */
   function bindEvents() {
+    // Header Eye strictly masks numbers; never tucks or alters card holder state
     $('maskBtn').addEventListener('click', function () {
       VF.appear.set({ mask: !VF.prefs.mask });
       renderAll(false);
@@ -956,129 +1044,59 @@
     });
 
     $('lockNowBtn').addEventListener('click', function () {
+      forceHideWalletOverlay();
       VF.lock.lock();
     });
 
     $('settingsBtn').addEventListener('click', openSettingsModal);
 
-    // Interactive Finger-Tracking Slide-to-Back Card Deck
-    var track = $('cardTrack');
-    var dragStartX = 0;
-    var dragStartY = 0;
-    var dragDx = 0;
-    var isDraggingCard = false;
-    var dragLockedHorizontal = false;
-    var suppressNextCardClick = false;
-    var dragFrontEl = null;
-    var dragPeek1El = null;
-    var dragPeek2El = null;
+    // Top-right + button next to the Passbook count badge
+    $('pouchAddBtn').addEventListener('click', function (e) {
+      e.stopPropagation();
+      openAddAccountModal();
+    });
 
-    track.addEventListener('touchstart', function (e) {
-      if (cardAnimating || !e.touches || !e.touches[0]) return;
-      if (e.target.closest('[data-add-acc]')) return;
-      dragFrontEl = track.querySelector('.stack-front');
-      if (!dragFrontEl) return;
-      dragPeek1El = track.querySelector('.stack-peek-1');
-      dragPeek2El = track.querySelector('.stack-peek-2');
-      dragStartX = e.touches[0].clientX;
-      dragStartY = e.touches[0].clientY;
-      dragDx = 0;
-      isDraggingCard = true;
-      dragLockedHorizontal = false;
-    }, { passive: true });
-
-    track.addEventListener('touchmove', function (e) {
-      if (!isDraggingCard || !dragFrontEl || !e.touches || !e.touches[0]) return;
-      var dx = e.touches[0].clientX - dragStartX;
-      var dy = e.touches[0].clientY - dragStartY;
-
-      if (!dragLockedHorizontal) {
-        if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 10) {
-          isDraggingCard = false;
-          return;
-        }
-        if (Math.abs(dx) > 8) {
-          dragLockedHorizontal = true;
-          dragFrontEl.classList.add('no-trans');
-          if (dragPeek1El) dragPeek1El.classList.add('no-trans');
-          if (dragPeek2El) dragPeek2El.classList.add('no-trans');
-        } else {
-          return;
-        }
-      }
-
-      dragDx = dx;
-      var progress = Math.min(1, Math.abs(dx) / 150);
-      var rot = Math.max(-12, Math.min(12, dx * 0.052));
-      var liftY = -progress * 8;
-
-      dragFrontEl.style.transform = 'translate3d(' + dx + 'px,' + liftY + 'px,0) rotate(' + rot + 'deg) scale(' + (1 - progress * 0.04) + ')';
-      dragFrontEl.style.opacity = String(1 - progress * 0.35);
-
-      if (dragPeek1El) {
-        dragPeek1El.style.transform = 'translate3d(0,' + (progress * 6) + 'px,0) scale(' + (1 + progress * 0.042) + ')';
-        dragPeek1El.style.opacity = String(0.94 + progress * 0.06);
-      }
-      if (dragPeek2El) {
-        dragPeek2El.style.transform = 'translate3d(0,' + (progress * 6) + 'px,0) scale(' + (1 + progress * 0.043) + ')';
-        dragPeek2El.style.opacity = String(0.78 + progress * 0.16);
-      }
-    }, { passive: true });
-
-    function finishCardDrag() {
-      if (!isDraggingCard) return;
-      isDraggingCard = false;
-
-      if (!dragLockedHorizontal) return;
-      suppressNextCardClick = true;
-      setTimeout(function () { suppressNextCardClick = false; }, 160);
-
-      if (Math.abs(dragDx) > 52) {
-        var dir = dragDx < 0 ? 'left' : 'right';
-        var step = dragDx < 0 ? 1 : -1;
-        animateCardCycle(step, dir);
-      } else {
-        // Spring back smoothly if drag was below threshold
-        if (dragFrontEl) {
-          dragFrontEl.classList.remove('no-trans');
-          dragFrontEl.style.transform = '';
-          dragFrontEl.style.opacity = '';
-        }
-        if (dragPeek1El) {
-          dragPeek1El.classList.remove('no-trans');
-          dragPeek1El.style.transform = '';
-          dragPeek1El.style.opacity = '';
-        }
-        if (dragPeek2El) {
-          dragPeek2El.classList.remove('no-trans');
-          dragPeek2El.style.transform = '';
-          dragPeek2El.style.opacity = '';
-        }
-      }
-      dragDx = 0;
-    }
-
-    track.addEventListener('touchend', finishCardDrag, { passive: true });
-    track.addEventListener('touchcancel', finishCardDrag, { passive: true });
-
-    track.addEventListener('click', function (e) {
-      var addBtn = e.target.closest('[data-add-acc]');
-      if (addBtn) {
-        e.stopPropagation();
-        openAddAccountModal();
-        return;
-      }
-      if (suppressNextCardClick) return;
-      if (e.target.closest('[data-cycle-card]') || e.target.closest('.stack-front')) {
-        animateCardCycle(1, 'left');
+    // Tapping the stitched leather pouch pops out cards into blurred overlay
+    $('cardTrack').addEventListener('click', function (e) {
+      if (e.target.closest('#leatherHolderBtn')) {
+        openWalletOverlay();
       }
     });
 
-    $('cardDots').addEventListener('click', function (e) {
-      var dot = e.target.closest('[data-dot-idx]');
-      if (!dot) return;
-      var targetIdx = parseInt(dot.getAttribute('data-dot-idx'), 10) || 0;
-      jumpToCardIndex(targetIdx);
+    // Wallet Overlay Interactions (Select Account, Switch Card, Back to Fan, Dedicated Hide)
+    var walletOverlay = $('walletOverlay');
+    walletOverlay.addEventListener('click', function (e) {
+      if (e.target === walletOverlay) {
+        closeWalletOverlay();
+        return;
+      }
+      if (e.target.closest('[data-wo-hide]')) {
+        closeWalletOverlay();
+        return;
+      }
+      if (e.target.closest('[data-wo-fan]')) {
+        VF.native.vibrate(8);
+        walletOverlayMode = 'fan';
+        renderWalletOverlayContent();
+        return;
+      }
+      var selectCard = e.target.closest('[data-select-card]');
+      if (selectCard) {
+        activeCardIndex = parseInt(selectCard.getAttribute('data-select-card'), 10) || 0;
+        walletOverlayMode = 'focus';
+        VF.native.vibrate(10);
+        renderWalletOverlayContent();
+        return;
+      }
+      var switchPill = e.target.closest('[data-switch-card]');
+      if (switchPill) {
+        var idx = parseInt(switchPill.getAttribute('data-switch-card'), 10) || 0;
+        if (idx !== activeCardIndex) {
+          activeCardIndex = idx;
+          VF.native.vibrate(8);
+          renderWalletOverlayContent();
+        }
+      }
     });
 
     $('spendBarCard').addEventListener('click', function () {
