@@ -14,7 +14,7 @@
     <button id="errClose" class="err-close" type="button" aria-label="Dismiss error">&times;</button>
   </div>
 
-  <!-- Reference-Style Royal Blue + White Sheet Lock Screen (4-Digit PIN + Fingerprint) -->
+  <!-- Royal Blue + White Sheet Lock Screen (4-Digit PIN + Hardware Fingerprint) -->
   <div id="lockScreen" class="lock-screen" aria-modal="true">
     <div class="lock-hero">
       <div class="lock-topbar">
@@ -120,11 +120,28 @@
       </div>
     </header>
 
-    <!-- Compact Top Deck + Slim Monthly Bar -->
+    <!-- Compact Top Passbook Leather Card Holder + Slim Monthly Bar -->
     <section id="topSummary" class="top-summary">
       <div id="deckWrap" class="deck-wrap">
-        <div id="cardTrack" class="card-track" aria-label="Wallet Cards"></div>
-        <div id="cardDots" class="card-dots"></div>
+        <div class="pouch-header">
+          <span class="pouch-title">Passbook</span>
+          <div class="pouch-meta">
+            <span class="pouch-count-badge" aria-label="Total accounts">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="5" width="20" height="14" rx="3"></rect>
+                <line x1="2" y1="10" x2="22" y2="10"></line>
+              </svg>
+              <span id="pouchCount">0</span>
+            </span>
+            <button id="pouchAddBtn" type="button" class="pouch-add-btn" aria-label="Add new account">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div id="cardTrack" class="pouch-stage" aria-label="Leather Wallet Card Holder"></div>
       </div>
 
       <!-- Slim Monthly Spending Bar (Tap for Full Stats) -->
@@ -185,6 +202,11 @@
         </button>
       </div>
     </footer>
+  </div>
+
+  <!-- Focused Blurred Wallet Overlay (Popped-Out Cards & Selected Card Detail) -->
+  <div id="walletOverlay" class="wallet-overlay hidden" aria-modal="true">
+    <div id="walletOverlayStage" class="wo-stage"></div>
   </div>
 
   <!-- First-Launch / Balance Setup Modal -->
