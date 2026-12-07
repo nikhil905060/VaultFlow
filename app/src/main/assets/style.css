@@ -16,6 +16,17 @@
   --col-debit: #EF4444;
   --col-warn: #F59E0B;
 
+  /* Cognac Brown Stitched Leather Palette (Light Mode) */
+  --leather-back: #65331B;
+  --leather-top: #A3613E;
+  --leather-mid: #8B4C2C;
+  --leather-bot: #6F391F;
+  --leather-edge: rgba(255, 206, 172, 0.24);
+  --leather-stitch: rgba(46, 19, 8, 0.56);
+  --leather-deboss: rgba(44, 17, 6, 0.62);
+  --leather-deboss-hi: rgba(255, 206, 170, 0.28);
+  --leather-shadow: 0 12px 26px rgba(64, 30, 12, 0.26);
+
   --glass-bg: rgba(255, 255, 255, 0.72);
   --glass-border: rgba(255, 255, 255, 0.82);
   --glass-field: rgba(255, 255, 255, 0.62);
@@ -38,6 +49,17 @@ body.dark {
   --text-sec: #9CA3AF;
   --text-muted: #6B7280;
   --col-input: #4F46E5;
+
+  /* Matte Obsidian Black Stitched Leather Palette (Dark Mode) */
+  --leather-back: #0B0D12;
+  --leather-top: #262A34;
+  --leather-mid: #1A1D24;
+  --leather-bot: #111319;
+  --leather-edge: rgba(255, 255, 255, 0.11);
+  --leather-stitch: rgba(255, 255, 255, 0.18);
+  --leather-deboss: rgba(0, 0, 0, 0.78);
+  --leather-deboss-hi: rgba(255, 255, 255, 0.12);
+  --leather-shadow: 0 14px 32px rgba(0, 0, 0, 0.62);
 
   --glass-bg: rgba(22, 26, 36, 0.74);
   --glass-border: rgba(255, 255, 255, 0.12);
@@ -73,7 +95,7 @@ html, body {
 }
 
 /* ==========================================================================
-   KEYFRAMES (Launch, Unlock, Card Stack, Rows, Pulse, Sheet)
+   KEYFRAMES (Launch, Unlock, Card Holder Pop-Out / Tuck-In, Rows, Modals)
    ========================================================================== */
 @keyframes liveGradientFlow {
   0% { background-position: 0% 50%; }
@@ -128,14 +150,25 @@ html, body {
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
-@keyframes cardTuckBack {
-  0% { opacity: 0; transform: translateY(14px) scale(0.88); }
-  100% { opacity: 0.78; transform: translateY(0) scale(1); }
+@keyframes fanCardPopUp {
+  0% { opacity: 0; transform: translate3d(0, 76px, 0) scale(0.9); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 
-@keyframes cardPromote {
-  0% { transform: translateY(-6px) scale(0.965); }
-  100% { transform: translateY(0) scale(1); }
+@keyframes focusCardPullOut {
+  0% { opacity: 0.25; transform: translate3d(0, 72px, 0) scale(0.9); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes cardTuckDown {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  100% { opacity: 0; transform: translate3d(0, 130px, 0) scale(0.84); }
+}
+
+@keyframes pouchReceiveBounce {
+  0% { transform: scale(1); }
+  45% { transform: scale(0.975, 1.03); }
+  100% { transform: scale(1); }
 }
 
 @keyframes micPulse {
@@ -205,26 +238,13 @@ html, body {
 .btn-md { height: 40px; padding: 0 16px; font-size: 15px; }
 .btn-sm { height: 36px; padding: 0 12px; font-size: 13px; gap: 6px; }
 
-.btn-primary {
-  background: var(--col-input);
-  color: #FFFFFF;
-}
-
-.btn-ghost {
-  background: var(--surface-alt);
-  color: var(--text);
-  border: 1px solid var(--border);
-}
-
-.btn-danger {
-  background: rgba(239, 68, 68, 0.14);
-  color: var(--col-debit);
-}
-
+.btn-primary { background: var(--col-input); color: #FFFFFF; }
+.btn-ghost { background: var(--surface-alt); color: var(--text); border: 1px solid var(--border); }
+.btn-danger { background: rgba(239, 68, 68, 0.14); color: var(--col-debit); }
 .full-w { width: 100%; }
 
 /* ==========================================================================
-   REFERENCE LOCK SCREEN (Royal Blue Top + Crisp White Sheet + Launch/Unlock)
+   LOCK SCREEN (Royal Blue Top + Crisp White Sheet + Fingerprint Left of 0)
    ========================================================================== */
 .lock-screen {
   position: fixed;
@@ -246,13 +266,8 @@ html, body {
   pointer-events: none;
 }
 
-.lock-screen.lock-entering .lock-hero {
-  animation: lockHeroIn 0.42s var(--ease-spring) both;
-}
-
-.lock-screen.lock-entering .lock-sheet {
-  animation: lockSheetIn 0.48s var(--ease-spring) both;
-}
+.lock-screen.lock-entering .lock-hero { animation: lockHeroIn 0.42s var(--ease-spring) both; }
+.lock-screen.lock-entering .lock-sheet { animation: lockSheetIn 0.48s var(--ease-spring) both; }
 
 .lock-hero {
   flex: 1 1 38%;
@@ -271,16 +286,9 @@ html, body {
   height: 36px;
 }
 
-.lock-top-spacer {
-  width: 36px;
-  height: 36px;
-}
+.lock-top-spacer { width: 36px; height: 36px; }
 
-.lock-brand-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
+.lock-brand-row { display: flex; align-items: center; gap: 8px; }
 
 .lock-logo-mark {
   width: 24px;
@@ -294,12 +302,7 @@ html, body {
   justify-content: center;
 }
 
-.lock-brand-name {
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: #FFFFFF;
-}
+.lock-brand-name { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; color: #FFFFFF; }
 
 .lock-help-btn {
   width: 36px;
@@ -315,17 +318,8 @@ html, body {
   transition: transform 0.15s ease, background 0.15s ease;
 }
 
-.lock-help-btn:active {
-  background: rgba(255, 255, 255, 0.14);
-  transform: scale(0.92);
-}
-
-.lock-hero-center {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
+.lock-help-btn:active { background: rgba(255, 255, 255, 0.14); transform: scale(0.92); }
+.lock-hero-center { flex: 1; display: flex; align-items: center; justify-content: center; }
 
 .lock-title {
   font-size: 27px;
@@ -335,7 +329,6 @@ html, body {
   text-align: center;
 }
 
-/* Pure White Rounded-Top Keypad Sheet */
 .lock-sheet {
   flex: 0 0 auto;
   background: #FFFFFF;
@@ -349,23 +342,9 @@ html, body {
   gap: 22px;
 }
 
-.lock-dots-wrap {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-}
-
-.pin-dots {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 22px;
-}
-
-.pin-dots.shake {
-  animation: pinShake 0.38s ease;
-}
+.lock-dots-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.pin-dots { display: flex; align-items: center; justify-content: center; gap: 22px; }
+.pin-dots.shake { animation: pinShake 0.38s ease; }
 
 .pin-dot {
   width: 14px;
@@ -376,17 +355,8 @@ html, body {
   transition: transform 0.18s var(--ease-bounce), background-color 0.16s ease, border-color 0.16s ease;
 }
 
-.pin-dot.current {
-  background: #FFFFFF;
-  border-color: #E09A2B;
-  transform: scale(1.08);
-}
-
-.pin-dot.filled {
-  background: #E59A24;
-  border-color: #E59A24;
-  transform: scale(1.16);
-}
+.pin-dot.current { background: #FFFFFF; border-color: #E09A2B; transform: scale(1.08); }
+.pin-dot.filled { background: #E59A24; border-color: #E59A24; transform: scale(1.16); }
 
 .lock-forgot-btn {
   border: none;
@@ -400,14 +370,7 @@ html, body {
 }
 
 .lock-forgot-btn:active { opacity: 0.65; }
-
-.pin-error {
-  min-height: 16px;
-  font-size: 12px;
-  color: #DC2626;
-  font-weight: 500;
-  text-align: center;
-}
+.pin-error { min-height: 16px; font-size: 12px; color: #DC2626; font-weight: 500; text-align: center; }
 
 .pin-pad {
   width: 100%;
@@ -437,11 +400,7 @@ html, body {
 }
 
 .pad-key:active,
-.pad-key.pressed {
-  background: rgba(245, 166, 35, 0.24);
-  transform: scale(0.91);
-}
-
+.pad-key.pressed { background: rgba(245, 166, 35, 0.24); transform: scale(0.91); }
 .pad-fn { color: #E59A24; }
 .pad-bio.disabled { opacity: 0.25; }
 
@@ -465,31 +424,14 @@ html, body {
   overflow: hidden;
 }
 
-.app-shell.app-entering .app-header {
-  animation: appSlideDown 0.36s var(--ease-spring) both;
-}
+.app-shell.app-entering .app-header { animation: appSlideDown 0.36s var(--ease-spring) both; }
+.app-shell.app-entering .deck-wrap { animation: appRiseIn 0.44s var(--ease-spring) 0.05s both; }
+.app-shell.app-entering .spend-bar-card { animation: appRiseIn 0.44s var(--ease-spring) 0.11s both; }
+.app-shell.app-entering .filter-row { animation: appRiseIn 0.42s var(--ease-spring) 0.16s both; }
+.app-shell.app-entering .feed-list { animation: appRiseIn 0.46s var(--ease-spring) 0.20s both; }
+.app-shell.app-entering .input-dock { animation: dockRiseIn 0.48s var(--ease-spring) 0.18s both; }
 
-.app-shell.app-entering .deck-wrap {
-  animation: appRiseIn 0.44s var(--ease-spring) 0.05s both;
-}
-
-.app-shell.app-entering .spend-bar-card {
-  animation: appRiseIn 0.44s var(--ease-spring) 0.11s both;
-}
-
-.app-shell.app-entering .filter-row {
-  animation: appRiseIn 0.42s var(--ease-spring) 0.16s both;
-}
-
-.app-shell.app-entering .feed-list {
-  animation: appRiseIn 0.46s var(--ease-spring) 0.20s both;
-}
-
-.app-shell.app-entering .input-dock {
-  animation: dockRiseIn 0.48s var(--ease-spring) 0.18s both;
-}
-
-/* Live Color Gradient Top Chrome */
+/* Live Color Gradient Header */
 .app-header {
   flex-shrink: 0;
   padding: calc(var(--sb-h) + 5px) 16px 9px 16px;
@@ -518,13 +460,7 @@ html, body {
   justify-content: center;
 }
 
-.app-title {
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: #FFFFFF;
-}
-
+.app-title { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; color: #FFFFFF; }
 .header-actions { display: flex; align-items: center; gap: 6px; }
 
 .icon-pill {
@@ -541,160 +477,444 @@ html, body {
   transition: transform 0.16s var(--ease-bounce), background-color 0.16s ease;
 }
 
-.icon-pill:active {
-  background: rgba(255, 255, 255, 0.28);
-  transform: scale(0.88);
-}
-
-.icon-pill.spin-pop svg {
-  animation: spinPop 0.34s var(--ease-bounce);
-}
+.icon-pill:active { background: rgba(255, 255, 255, 0.28); transform: scale(0.88); }
+.icon-pill.spin-pop svg { animation: spinPop 0.34s var(--ease-bounce); }
 
 /* Top Summary Section */
 .top-summary {
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 10px 0 6px 0;
+  gap: 9px;
+  padding: 9px 0 6px 0;
 }
 
 /* ==========================================================================
-   INTERACTIVE SLIDE-TO-BACK STACKED WALLET CARDS DECK
+   STITCHED LEATHER PASSBOOK CARD HOLDER (Adaptive Cognac / Matte Black)
    ========================================================================== */
 .deck-wrap {
   padding: 0 16px;
   display: flex;
   flex-direction: column;
+  gap: 6px;
+}
+
+.pouch-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+}
+
+.pouch-title {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.pouch-meta {
+  display: flex;
+  align-items: center;
   gap: 7px;
 }
 
-.card-track {
-  position: relative;
-  height: 198px;
-  width: 100%;
-  overflow: visible;
-  touch-action: pan-y;
-  perspective: 900px;
+.pouch-count-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-sec);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3px 10px;
 }
 
-.stack-card {
+.pouch-add-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.16s var(--ease-bounce), background-color 0.16s ease;
+}
+
+.pouch-add-btn:active {
+  transform: scale(0.88);
+  background: var(--surface-alt);
+}
+
+.pouch-stage {
+  position: relative;
+  width: 100%;
+}
+
+.leather-holder {
+  position: relative;
+  width: 100%;
+  height: 142px;
+  border: none;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  display: block;
+  text-align: left;
+  outline: none;
+  user-select: none;
+  transition: transform 0.2s var(--ease-bounce);
+}
+
+.leather-holder:active {
+  transform: scale(0.982);
+}
+
+.leather-holder.pouch-receive {
+  animation: pouchReceiveBounce 0.36s var(--ease-spring);
+}
+
+/* Back leather wall of the card holder */
+.leather-back {
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+  background: linear-gradient(180deg, var(--leather-back) 0%, var(--leather-bot) 100%);
+  box-shadow: var(--leather-shadow);
+  border: 1px solid var(--leather-edge);
+  overflow: hidden;
+}
+
+/* Top border stitch on the back flap */
+.leather-back::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: 7px;
+  right: 7px;
+  height: 18px;
+  border-top: 1.8px dashed var(--leather-stitch);
+  border-radius: 15px 15px 0 0;
+  pointer-events: none;
+}
+
+/* Peeking colorful card rims tucked inside the slot */
+.pouch-peek-stack {
+  position: absolute;
+  top: 10px;
+  left: 11px;
+  right: 11px;
+  height: 46px;
+  pointer-events: none;
+}
+
+.pouch-peek-card {
   position: absolute;
   left: 0;
   right: 0;
-  margin: 0 auto;
-  border-radius: 20px;
-  user-select: none;
-  will-change: transform, opacity;
-  transition: transform 0.36s var(--ease-spring), opacity 0.28s ease;
+  height: 36px;
+  border-radius: 11px 11px 4px 4px;
+  box-shadow: 0 -2px 6px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+  transition: transform 0.24s var(--ease-spring);
 }
 
-.stack-card.no-trans {
-  transition: none !important;
+.leather-holder:active .pouch-peek-card {
+  transform: translateY(-5px);
 }
 
-.stack-peek-2 {
-  top: 0;
-  width: 92%;
-  height: 170px;
-  z-index: 1;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  opacity: 0.78;
-  cursor: pointer;
+/* Front leather pocket body with authentic stitched seam */
+.leather-pocket {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 102px;
+  border-radius: 5px 5px 20px 20px;
+  background:
+    radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.11) 0%, transparent 52%),
+    radial-gradient(circle at 84% 88%, rgba(0, 0, 0, 0.22) 0%, transparent 56%),
+    linear-gradient(180deg, var(--leather-top) 0%, var(--leather-mid) 52%, var(--leather-bot) 100%);
+  border-top: 1px solid var(--leather-edge);
+  box-shadow:
+    inset 0 2px 3px rgba(255, 255, 255, 0.14),
+    inset 0 -3px 8px rgba(0, 0, 0, 0.26),
+    0 -3px 10px rgba(0, 0, 0, 0.26);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: 14px;
 }
 
-.stack-peek-2.tuck-in {
-  animation: cardTuckBack 0.34s var(--ease-spring) both;
-}
-
-.stack-peek-1 {
+/* Dashed leather perimeter stitching */
+.leather-pocket::before {
+  content: "";
+  position: absolute;
   top: 6px;
-  width: 96%;
-  height: 178px;
-  z-index: 2;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  opacity: 0.94;
-  cursor: pointer;
+  left: 7px;
+  right: 7px;
+  bottom: 6px;
+  border-left: 1.8px dashed var(--leather-stitch);
+  border-right: 1.8px dashed var(--leather-stitch);
+  border-bottom: 1.8px dashed var(--leather-stitch);
+  border-radius: 0 0 14px 14px;
+  pointer-events: none;
 }
 
-.stack-front {
-  top: 12px;
+.leather-brand {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--leather-deboss);
+  text-shadow: 0 1px 0 var(--leather-deboss-hi);
+  line-height: 1;
+}
+
+.leather-tap-cue {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--leather-deboss);
+  text-shadow: 0 1px 0 var(--leather-deboss-hi);
+  opacity: 0.78;
+  margin-top: 4px;
+}
+
+/* Vibrant Card Palettes (Used both in peeking rims and popped-out cards) */
+.vcard-0 {
+  background:
+    radial-gradient(circle at 86% 16%, rgba(96, 165, 250, 0.42) 0%, transparent 50%),
+    linear-gradient(145deg, #1D5CD6 0%, #10328C 100%);
+}
+
+.vcard-1 {
+  background:
+    radial-gradient(circle at 84% 16%, rgba(253, 186, 116, 0.4) 0%, transparent 52%),
+    linear-gradient(145deg, #F96316 0%, #C2410C 100%);
+}
+
+.vcard-2 {
+  background:
+    radial-gradient(circle at 84% 16%, rgba(251, 113, 133, 0.42) 0%, transparent 52%),
+    linear-gradient(145deg, #E11D48 0%, #9F1239 100%);
+}
+
+.vcard-3 {
+  background:
+    radial-gradient(circle at 84% 16%, rgba(196, 181, 253, 0.4) 0%, transparent 52%),
+    linear-gradient(145deg, #7C3AED 0%, #4C1D95 100%);
+}
+
+.vcard-cash {
+  background:
+    radial-gradient(circle at 84% 16%, rgba(110, 231, 183, 0.36) 0%, transparent 52%),
+    linear-gradient(145deg, #059669 0%, #065F46 100%);
+}
+
+/* ==========================================================================
+   FOCUSED BLURRED WALLET OVERLAY (Popped-Out Fan & Selected Card View)
+   ========================================================================== */
+.wallet-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 3500;
+  background: rgba(10, 12, 18, 0.64);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: calc(var(--sb-h) + 18px) 16px calc(var(--nav-h) + 18px) 16px;
+  opacity: 0;
+  transition: opacity 0.26s ease;
+}
+
+.wallet-overlay.open {
+  opacity: 1;
+}
+
+.wo-stage {
   width: 100%;
-  height: 186px;
-  z-index: 3;
-  padding: 16px 18px 15px 18px;
+  max-width: 440px;
+  max-height: 100%;
+  margin: auto auto 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.wo-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   color: #FFFFFF;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  box-shadow: var(--shadow-card);
+  padding: 0 2px;
+}
+
+.wo-heading {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.wo-sub {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.68);
+  margin-top: 1px;
+}
+
+.wo-hide-pill {
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  background: rgba(255, 255, 255, 0.14);
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: transform 0.15s var(--ease-bounce), background-color 0.15s ease;
+}
+
+.wo-hide-pill:active {
+  transform: scale(0.92);
+  background: rgba(255, 255, 255, 0.26);
+}
+
+/* Mode A: Popped-Out Account Selector Fan */
+.wo-fan-scroll {
+  overflow-y: auto;
+  max-height: 62dvh;
+  padding: 6px 2px 14px 2px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.wo-fan-stack {
+  display: flex;
+  flex-direction: column;
+}
+
+.wo-fan-card {
+  position: relative;
+  height: 122px;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  padding: 15px 18px;
+  color: #FFFFFF;
+  box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  cursor: pointer;
+  user-select: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  animation: fanCardPopUp 0.4s var(--ease-spring) both;
+  transition: transform 0.2s var(--ease-spring);
+}
+
+.wo-fan-card + .wo-fan-card {
+  margin-top: -54px;
+}
+
+.wo-fan-card:active {
+  transform: translateY(-6px) scale(0.99);
+}
+
+.wo-fan-card.tucking-out {
+  animation: cardTuckDown 0.26s cubic-bezier(0.32, 0, 0.67, 0) forwards !important;
+}
+
+.wo-fan-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Engraved / Debossed Account Name on Top-Left Corner of Every Card */
+.vcard-engraved {
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.94);
+  text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.22);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 66%;
+}
+
+.vcard-role-pill {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: rgba(255, 255, 255, 0.9);
+  flex-shrink: 0;
+}
+
+.wo-fan-tap-hint {
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+/* Mode B: Focused Popped-Out Account Card View */
+.wo-focus-card {
+  position: relative;
+  width: 100%;
+  height: 196px;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  padding: 17px 18px 16px 18px;
+  color: #FFFFFF;
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.32);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   overflow: hidden;
-  cursor: grab;
+  animation: focusCardPullOut 0.36s var(--ease-spring) both;
 }
 
-.stack-front:active { cursor: grabbing; }
-
-.stack-front.promote-in {
-  animation: cardPromote 0.3s var(--ease-spring) both;
+.wo-focus-card.tucking-out {
+  animation: cardTuckDown 0.28s cubic-bezier(0.32, 0, 0.67, 0) forwards !important;
 }
 
-.stack-front.exit-left {
-  transition: transform 0.27s cubic-bezier(0.32, 0, 0.67, 0), opacity 0.24s ease;
-  transform: translate3d(-112%, -12px, 0) rotate(-10deg) scale(0.9);
-  opacity: 0.18;
-  pointer-events: none;
+.wo-card-hide-btn {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  background: rgba(0, 0, 0, 0.24);
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.14s var(--ease-bounce), background-color 0.15s ease;
 }
 
-.stack-front.exit-right {
-  transition: transform 0.27s cubic-bezier(0.32, 0, 0.67, 0), opacity 0.24s ease;
-  transform: translate3d(112%, -12px, 0) rotate(10deg) scale(0.9);
-  opacity: 0.18;
-  pointer-events: none;
-}
-
-.stack-peek-1.rising-to-front {
-  transition: transform 0.29s var(--ease-spring), opacity 0.26s ease;
-  transform: translate3d(0, 6px, 0) scale(1.042, 1.045);
-  opacity: 1;
-}
-
-.stack-peek-2.rising-to-peek1 {
-  transition: transform 0.29s var(--ease-spring), opacity 0.26s ease;
-  transform: translate3d(0, 6px, 0) scale(1.043, 1.047);
-  opacity: 0.94;
-}
-
-.card-tone-0 {
-  background:
-    radial-gradient(circle at 86% 12%, rgba(52, 211, 153, 0.24) 0%, transparent 48%),
-    radial-gradient(circle at 12% 88%, rgba(59, 130, 246, 0.2) 0%, transparent 54%),
-    linear-gradient(155deg, #1B1E24 0%, #0E1014 100%);
-}
-
-.card-tone-1 {
-  background:
-    radial-gradient(circle at 84% 14%, rgba(16, 185, 129, 0.32) 0%, transparent 52%),
-    radial-gradient(circle at 14% 90%, rgba(14, 116, 144, 0.22) 0%, transparent 50%),
-    linear-gradient(155deg, #172B24 0%, #0D1613 100%);
-}
-
-.card-tone-2 {
-  background:
-    radial-gradient(circle at 84% 16%, rgba(99, 102, 241, 0.34) 0%, transparent 52%),
-    linear-gradient(155deg, #1C233D 0%, #0E1220 100%);
-}
-
-.card-tone-3 {
-  background:
-    radial-gradient(circle at 84% 16%, rgba(244, 63, 94, 0.3) 0%, transparent 52%),
-    linear-gradient(155deg, #301A27 0%, #170D14 100%);
-}
-
-.card-tone-cash {
-  background:
-    radial-gradient(circle at 84% 16%, rgba(245, 158, 11, 0.3) 0%, transparent 52%),
-    linear-gradient(155deg, #292218 0%, #14110D 100%);
+.wo-card-hide-btn:active {
+  transform: scale(0.91);
+  background: rgba(0, 0, 0, 0.4);
 }
 
 .wc-top {
@@ -704,46 +924,19 @@ html, body {
   gap: 8px;
 }
 
-.wc-tag {
-  font-size: 12.5px;
-  font-weight: 500;
-  color: rgba(255, 255, 255, 0.7);
-  letter-spacing: 0.01em;
-}
-
-.wc-add-btn {
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  background: rgba(255, 255, 255, 0.14);
-  color: #FFFFFF;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: transform 0.16s var(--ease-bounce), background-color 0.15s ease;
-}
-
-.wc-add-btn:active {
-  background: rgba(255, 255, 255, 0.28);
-  transform: scale(0.88);
-}
-
 .wc-mid {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin-top: 2px;
 }
 
 .wc-sub-label {
   font-size: 11.5px;
-  color: rgba(255, 255, 255, 0.56);
+  color: rgba(255, 255, 255, 0.72);
 }
 
 .wc-balance {
-  font-size: 30px;
+  font-size: 31px;
   font-weight: 700;
   letter-spacing: -0.025em;
   line-height: 1.15;
@@ -759,7 +952,7 @@ html, body {
 .wc-masked-num {
   font-size: 12px;
   letter-spacing: 0.13em;
-  color: rgba(255, 255, 255, 0.62);
+  color: rgba(255, 255, 255, 0.7);
   margin-top: 4px;
   font-variant-numeric: tabular-nums;
 }
@@ -769,37 +962,94 @@ html, body {
   align-items: flex-end;
   justify-content: space-between;
   gap: 8px;
-  margin-top: 4px;
 }
 
 .wc-meta-cols { display: flex; gap: 24px; }
-.wc-meta-lbl { font-size: 10.5px; color: rgba(255, 255, 255, 0.48); line-height: 1.25; }
-.wc-meta-val { font-size: 13px; font-weight: 500; color: rgba(255, 255, 255, 0.94); }
+.wc-meta-lbl { font-size: 10.5px; color: rgba(255, 255, 255, 0.62); line-height: 1.25; }
+.wc-meta-val { font-size: 13px; font-weight: 600; color: #FFFFFF; }
 
 .wc-emblem { display: flex; align-items: center; }
 .wc-circle { width: 21px; height: 21px; border-radius: 50%; }
-.wc-c1 { background: #EF4444; opacity: 0.92; }
-.wc-c2 { background: #F59E0B; margin-left: -8px; opacity: 0.9; }
+.wc-c1 { background: rgba(255, 255, 255, 0.85); }
+.wc-c2 { background: rgba(255, 255, 255, 0.48); margin-left: -8px; }
 
-.card-dots {
+/* Quick Account Switcher Pills below Focused Card */
+.wo-switcher-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow-x: auto;
+  padding: 2px 0;
+  scrollbar-width: none;
+}
+
+.wo-switcher-row::-webkit-scrollbar { display: none; }
+
+.wo-switch-pill {
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.88);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: transform 0.15s var(--ease-bounce), background-color 0.15s ease;
+}
+
+.wo-switch-pill:active { transform: scale(0.93); }
+
+.wo-switch-pill.active {
+  background: #FFFFFF;
+  border-color: #FFFFFF;
+  color: #111318;
+}
+
+/* Bottom Stitched Leather Pocket Lip inside Overlay (tuck target) */
+.wo-pocket-dock {
+  position: relative;
+  height: 58px;
+  width: 100%;
+  border-radius: 10px 10px 20px 20px;
+  border: none;
+  background:
+    radial-gradient(circle at 20% 10%, rgba(255, 255, 255, 0.1) 0%, transparent 50%),
+    linear-gradient(180deg, var(--leather-top) 0%, var(--leather-mid) 55%, var(--leather-bot) 100%);
+  border-top: 1px solid var(--leather-edge);
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.35), inset 0 2px 3px rgba(255, 255, 255, 0.14);
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-}
-
-.c-dot {
-  height: 4px;
-  width: 5px;
-  border-radius: 999px;
-  background: var(--border);
+  gap: 8px;
   cursor: pointer;
-  transition: width 0.28s var(--ease-spring), background-color 0.22s ease;
+  color: var(--leather-deboss);
+  text-shadow: 0 1px 0 var(--leather-deboss-hi);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transition: transform 0.16s var(--ease-bounce);
 }
 
-.c-dot.active {
-  width: 22px;
-  background: var(--text);
+.wo-pocket-dock:active { transform: scale(0.98); }
+
+.wo-pocket-dock::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: 7px;
+  right: 7px;
+  bottom: 5px;
+  border-left: 1.8px dashed var(--leather-stitch);
+  border-right: 1.8px dashed var(--leather-stitch);
+  border-bottom: 1.8px dashed var(--leather-stitch);
+  border-radius: 0 0 14px 14px;
+  pointer-events: none;
 }
 
 /* Tick-Track Monthly Spending Bar */
@@ -820,10 +1070,7 @@ html, body {
   transition: transform 0.16s var(--ease-bounce), background-color 0.18s ease;
 }
 
-.spend-bar-card:active {
-  background: var(--surface-alt);
-  transform: scale(0.985);
-}
+.spend-bar-card:active { background: var(--surface-alt); transform: scale(0.985); }
 
 .spend-bar-head {
   display: flex;
@@ -1017,19 +1264,9 @@ html, body {
 }
 
 .tx-row:last-child { border-bottom: none; }
-
-.tx-row:active {
-  background: var(--surface-alt);
-  transform: scale(0.985);
-}
-
-.tx-row.anim-in {
-  animation: txRowIn 0.34s var(--ease-spring) both;
-}
-
-.tx-row.tx-just-added {
-  animation: txNewPop 0.55s var(--ease-spring) both;
-}
+.tx-row:active { background: var(--surface-alt); transform: scale(0.985); }
+.tx-row.anim-in { animation: txRowIn 0.34s var(--ease-spring) both; }
+.tx-row.tx-just-added { animation: txNewPop 0.55s var(--ease-spring) both; }
 
 .tx-icon {
   width: 38px;
@@ -1226,9 +1463,7 @@ html, body {
   transition: opacity 0.26s ease;
 }
 
-.modal-backdrop.open {
-  opacity: 1;
-}
+.modal-backdrop.open { opacity: 1; }
 
 .modal-sheet {
   position: relative;
@@ -1247,15 +1482,9 @@ html, body {
   transition: transform 0.36s var(--ease-spring);
 }
 
-.modal-backdrop.open .modal-sheet {
-  transform: translate3d(0, 0, 0);
-}
+.modal-backdrop.open .modal-sheet { transform: translate3d(0, 0, 0); }
+.modal-sheet.dragging { transition: none !important; }
 
-.modal-sheet.dragging {
-  transition: none !important;
-}
-
-/* Native Bottom-Sheet Grabber Handle */
 .modal-sheet::before {
   content: "";
   display: block;
@@ -1457,11 +1686,7 @@ html, body {
   transition: transform 0.28s var(--ease-spring), opacity 0.22s ease;
 }
 
-.toast.show {
-  opacity: 1;
-  transform: translate3d(-50%, 0, 0) scale(1);
-}
-
+.toast.show { opacity: 1; transform: translate3d(-50%, 0, 0) scale(1); }
 body.dark .toast { background: #F3F4F6; color: #111318; }
 .toast.err { background: #B91C1C; color: #FFFFFF; }
 
