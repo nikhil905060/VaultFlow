@@ -12,6 +12,7 @@
   var locked = true;
   var suppressUntil = 0;
   var lastBioPromptMs = 0;
+  var unlockTimer = null;
 
   function getSavedPin() {
     try {
@@ -82,8 +83,23 @@
     entered = '';
     setPinError('');
     renderDots();
+
     var screen = document.getElementById('lockScreen');
-    if (screen) screen.classList.add('hidden');
+    if (screen && !screen.classList.contains('hidden')) {
+      screen.classList.remove('lock-entering');
+      screen.classList.add('unlocking');
+      clearTimeout(unlockTimer);
+      unlockTimer = setTimeout(function () {
+        if (!locked) {
+          screen.classList.add('hidden');
+          screen.classList.remove('unlocking');
+        }
+      }, 290);
+    }
+
+    if (window.VF && window.VF.ui && window.VF.ui.playLaunchAnim) {
+      window.VF.ui.playLaunchAnim();
+    }
   }
 
   function triggerBiometric(isManualTap) {
@@ -109,6 +125,7 @@
   }
 
   function lockNow(autoPromptBio) {
+    clearTimeout(unlockTimer);
     locked = true;
     entered = '';
     setPinError('');
@@ -116,12 +133,16 @@
     updateBioButtonState();
 
     var screen = document.getElementById('lockScreen');
-    if (screen) screen.classList.remove('hidden');
+    if (screen) {
+      screen.classList.remove('unlocking', 'hidden', 'lock-entering');
+      void screen.offsetWidth;
+      screen.classList.add('lock-entering');
+    }
 
     if (autoPromptBio && isBioEnabled() && canUseBioHardware()) {
       setTimeout(function () {
         triggerBiometric(false);
-      }, 200);
+      }, 240);
     }
   }
 
@@ -164,7 +185,7 @@
       if (entered.length === 4) {
         if (entered === getSavedPin()) {
           try { if (window.AndroidNative && window.AndroidNative.vibrate) window.AndroidNative.vibrate(16); } catch (_) {}
-          setTimeout(unlockSuccess, 120);
+          setTimeout(unlockSuccess, 110);
         } else {
           try { if (window.AndroidNative && window.AndroidNative.vibrate) window.AndroidNative.vibrate(32); } catch (_) {}
           setPinError('Incorrect PIN');
@@ -176,7 +197,6 @@
     }
   }
 
-  /* ---------- Native BiometricPrompt Callback ---------- */
   window.onBiometricResult = function (ok, msg) {
     if (ok) {
       try { if (window.AndroidNative && window.AndroidNative.vibrate) window.AndroidNative.vibrate(16); } catch (_) {}
@@ -218,7 +238,7 @@
     } else if (locked) {
       updateBioButtonState();
       if (isBioEnabled() && canUseBioHardware()) {
-        setTimeout(function () { triggerBiometric(false); }, 220);
+        setTimeout(function () { triggerBiometric(false); }, 240);
       }
     }
   });
@@ -375,15 +395,22 @@
   };
 
   var toastTimer = null;
+  var toastHideTimer = null;
   VF.toast = function (msg, isErr) {
     var el = document.getElementById('toast');
     if (!el) return;
+    clearTimeout(toastTimer);
+    clearTimeout(toastHideTimer);
     el.textContent = String(msg);
     el.className = 'toast' + (isErr ? ' err' : '');
-    clearTimeout(toastTimer);
+    void el.offsetWidth;
+    el.classList.add('show');
     toastTimer = setTimeout(function () {
-      el.classList.add('hidden');
-    }, 2600);
+      el.classList.remove('show');
+      toastHideTimer = setTimeout(function () {
+        el.classList.add('hidden');
+      }, 280);
+    }, 2500);
   };
 
   /* ---------- Crisp Monochrome SVG Helper ---------- */
