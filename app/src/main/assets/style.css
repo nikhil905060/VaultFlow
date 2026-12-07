@@ -24,6 +24,8 @@
   --app-font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --shadow-sm: 0 2px 10px rgba(17, 24, 39, 0.04);
   --shadow-card: 0 14px 28px rgba(10, 14, 22, 0.24);
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-bounce: cubic-bezier(0.34, 1.32, 0.64, 1);
 }
 
 body.dark {
@@ -63,12 +65,16 @@ html, body {
   line-height: 1.4;
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 0.28s ease, color 0.25s ease;
 }
 
 .hidden {
   display: none !important;
 }
 
+/* ==========================================================================
+   KEYFRAMES (Launch, Unlock, Card Stack, Rows, Pulse, Sheet)
+   ========================================================================== */
 @keyframes liveGradientFlow {
   0% { background-position: 0% 50%; }
   50% { background-position: 100% 50%; }
@@ -79,6 +85,78 @@ html, body {
   0%, 100% { transform: translateX(0); }
   20%, 60% { transform: translateX(-8px); }
   40%, 80% { transform: translateX(8px); }
+}
+
+@keyframes lockHeroIn {
+  from { opacity: 0; transform: translateY(-16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes lockSheetIn {
+  from { opacity: 0.4; transform: translateY(58px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes appSlideDown {
+  from { opacity: 0; transform: translateY(-18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes appRiseIn {
+  from { opacity: 0; transform: translateY(20px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes dockRiseIn {
+  from { opacity: 0; transform: translateY(28px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes txRowIn {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes txNewPop {
+  0% { opacity: 0; transform: translateY(-10px) scale(0.96); background: rgba(16, 185, 129, 0.18); }
+  55% { opacity: 1; transform: translateY(0) scale(1.01); background: rgba(16, 185, 129, 0.12); }
+  100% { opacity: 1; transform: translateY(0) scale(1); background: var(--surface); }
+}
+
+@keyframes cmdCardIn {
+  from { opacity: 0; transform: translateY(-10px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes cardTuckBack {
+  0% { opacity: 0; transform: translateY(14px) scale(0.88); }
+  100% { opacity: 0.78; transform: translateY(0) scale(1); }
+}
+
+@keyframes cardPromote {
+  0% { transform: translateY(-6px) scale(0.965); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+@keyframes micPulse {
+  0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55); }
+  70% { box-shadow: 0 0 0 11px rgba(239, 68, 68, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+}
+
+@keyframes spinPop {
+  0% { transform: rotate(-75deg) scale(0.85); }
+  100% { transform: rotate(0deg) scale(1); }
+}
+
+@keyframes pastBarSlide {
+  from { opacity: 0; transform: translateY(8px) scaleY(0.9); }
+  to { opacity: 1; transform: translateY(0) scaleY(1); }
+}
+
+@keyframes maskPulse {
+  0% { opacity: 0.45; transform: scale(0.98); }
+  100% { opacity: 1; transform: scale(1); }
 }
 
 /* Error Banner */
@@ -118,11 +196,11 @@ html, body {
   font-family: inherit;
   font-weight: 500;
   cursor: pointer;
-  transition: transform 0.12s ease, opacity 0.15s ease;
+  transition: transform 0.16s var(--ease-bounce), opacity 0.15s ease, background-color 0.2s ease;
   white-space: nowrap;
 }
 
-.btn-pill:active { transform: scale(0.97); }
+.btn-pill:active { transform: scale(0.94); }
 .btn-lg { height: 56px; padding: 0 20px; font-size: 18px; }
 .btn-md { height: 40px; padding: 0 16px; font-size: 15px; }
 .btn-sm { height: 36px; padding: 0 12px; font-size: 13px; gap: 6px; }
@@ -146,7 +224,7 @@ html, body {
 .full-w { width: 100%; }
 
 /* ==========================================================================
-   REFERENCE LOCK SCREEN (Deep Royal Blue Gradient Top + Crisp White Sheet)
+   REFERENCE LOCK SCREEN (Royal Blue Top + Crisp White Sheet + Launch/Unlock)
    ========================================================================== */
 .lock-screen {
   position: fixed;
@@ -157,6 +235,23 @@ html, body {
   flex-direction: column;
   overflow: hidden;
   user-select: none;
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity 0.28s ease, transform 0.32s var(--ease-spring);
+}
+
+.lock-screen.unlocking {
+  opacity: 0;
+  transform: scale(1.045);
+  pointer-events: none;
+}
+
+.lock-screen.lock-entering .lock-hero {
+  animation: lockHeroIn 0.42s var(--ease-spring) both;
+}
+
+.lock-screen.lock-entering .lock-sheet {
+  animation: lockSheetIn 0.48s var(--ease-spring) both;
 }
 
 .lock-hero {
@@ -217,10 +312,12 @@ html, body {
   justify-content: center;
   border-radius: 50%;
   cursor: pointer;
+  transition: transform 0.15s ease, background 0.15s ease;
 }
 
 .lock-help-btn:active {
   background: rgba(255, 255, 255, 0.14);
+  transform: scale(0.92);
 }
 
 .lock-hero-center {
@@ -276,19 +373,19 @@ html, body {
   border-radius: 50%;
   background: #E5E7EB;
   border: 1.5px solid transparent;
-  transition: all 0.16s ease;
+  transition: transform 0.18s var(--ease-bounce), background-color 0.16s ease, border-color 0.16s ease;
 }
 
 .pin-dot.current {
   background: #FFFFFF;
   border-color: #E09A2B;
-  transform: scale(1.06);
+  transform: scale(1.08);
 }
 
 .pin-dot.filled {
   background: #E59A24;
   border-color: #E59A24;
-  transform: scale(1.08);
+  transform: scale(1.16);
 }
 
 .lock-forgot-btn {
@@ -302,9 +399,7 @@ html, body {
   padding: 2px 8px;
 }
 
-.lock-forgot-btn:active {
-  opacity: 0.65;
-}
+.lock-forgot-btn:active { opacity: 0.65; }
 
 .pin-error {
   min-height: 16px;
@@ -338,22 +433,17 @@ html, body {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background 0.14s ease, transform 0.1s ease;
+  transition: background-color 0.14s ease, transform 0.14s var(--ease-bounce);
 }
 
 .pad-key:active,
 .pad-key.pressed {
-  background: rgba(245, 166, 35, 0.22);
-  transform: scale(0.95);
+  background: rgba(245, 166, 35, 0.24);
+  transform: scale(0.91);
 }
 
-.pad-fn {
-  color: #E59A24;
-}
-
-.pad-bio.disabled {
-  opacity: 0.25;
-}
+.pad-fn { color: #E59A24; }
+.pad-bio.disabled { opacity: 0.25; }
 
 @media (max-height: 680px) {
   .lock-hero { min-height: 150px; padding-bottom: 16px; }
@@ -364,7 +454,7 @@ html, body {
 }
 
 /* ==========================================================================
-   MAIN APP SHELL
+   MAIN APP SHELL & STAGGERED LAUNCH CHOREOGRAPHY
    ========================================================================== */
 .app-shell {
   position: relative;
@@ -375,7 +465,31 @@ html, body {
   overflow: hidden;
 }
 
-/* Live Color Gradient Top Chrome (Status Bar + Compact Header) */
+.app-shell.app-entering .app-header {
+  animation: appSlideDown 0.36s var(--ease-spring) both;
+}
+
+.app-shell.app-entering .deck-wrap {
+  animation: appRiseIn 0.44s var(--ease-spring) 0.05s both;
+}
+
+.app-shell.app-entering .spend-bar-card {
+  animation: appRiseIn 0.44s var(--ease-spring) 0.11s both;
+}
+
+.app-shell.app-entering .filter-row {
+  animation: appRiseIn 0.42s var(--ease-spring) 0.16s both;
+}
+
+.app-shell.app-entering .feed-list {
+  animation: appRiseIn 0.46s var(--ease-spring) 0.20s both;
+}
+
+.app-shell.app-entering .input-dock {
+  animation: dockRiseIn 0.48s var(--ease-spring) 0.18s both;
+}
+
+/* Live Color Gradient Top Chrome */
 .app-header {
   flex-shrink: 0;
   padding: calc(var(--sb-h) + 5px) 16px 9px 16px;
@@ -390,11 +504,7 @@ html, body {
   box-shadow: 0 4px 16px rgba(15, 23, 42, 0.14);
 }
 
-.header-left {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-}
+.header-left { display: flex; align-items: center; gap: 9px; }
 
 .app-mark {
   width: 28px;
@@ -415,11 +525,7 @@ html, body {
   color: #FFFFFF;
 }
 
-.header-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
+.header-actions { display: flex; align-items: center; gap: 6px; }
 
 .icon-pill {
   width: 33px;
@@ -432,10 +538,16 @@ html, body {
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  transition: transform 0.16s var(--ease-bounce), background-color 0.16s ease;
 }
 
 .icon-pill:active {
   background: rgba(255, 255, 255, 0.28);
+  transform: scale(0.88);
+}
+
+.icon-pill.spin-pop svg {
+  animation: spinPop 0.34s var(--ease-bounce);
 }
 
 /* Top Summary Section */
@@ -447,7 +559,9 @@ html, body {
   padding: 10px 0 6px 0;
 }
 
-/* Reference-Proportioned Vertical Stacked Wallet Cards */
+/* ==========================================================================
+   INTERACTIVE SLIDE-TO-BACK STACKED WALLET CARDS DECK
+   ========================================================================== */
 .deck-wrap {
   padding: 0 16px;
   display: flex;
@@ -461,6 +575,7 @@ html, body {
   width: 100%;
   overflow: visible;
   touch-action: pan-y;
+  perspective: 900px;
 }
 
 .stack-card {
@@ -470,7 +585,12 @@ html, body {
   margin: 0 auto;
   border-radius: 20px;
   user-select: none;
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+  will-change: transform, opacity;
+  transition: transform 0.36s var(--ease-spring), opacity 0.28s ease;
+}
+
+.stack-card.no-trans {
+  transition: none !important;
 }
 
 .stack-peek-2 {
@@ -481,6 +601,10 @@ html, body {
   border: 1px solid rgba(255, 255, 255, 0.14);
   opacity: 0.78;
   cursor: pointer;
+}
+
+.stack-peek-2.tuck-in {
+  animation: cardTuckBack 0.34s var(--ease-spring) both;
 }
 
 .stack-peek-1 {
@@ -506,6 +630,39 @@ html, body {
   flex-direction: column;
   justify-content: space-between;
   overflow: hidden;
+  cursor: grab;
+}
+
+.stack-front:active { cursor: grabbing; }
+
+.stack-front.promote-in {
+  animation: cardPromote 0.3s var(--ease-spring) both;
+}
+
+.stack-front.exit-left {
+  transition: transform 0.27s cubic-bezier(0.32, 0, 0.67, 0), opacity 0.24s ease;
+  transform: translate3d(-112%, -12px, 0) rotate(-10deg) scale(0.9);
+  opacity: 0.18;
+  pointer-events: none;
+}
+
+.stack-front.exit-right {
+  transition: transform 0.27s cubic-bezier(0.32, 0, 0.67, 0), opacity 0.24s ease;
+  transform: translate3d(112%, -12px, 0) rotate(10deg) scale(0.9);
+  opacity: 0.18;
+  pointer-events: none;
+}
+
+.stack-peek-1.rising-to-front {
+  transition: transform 0.29s var(--ease-spring), opacity 0.26s ease;
+  transform: translate3d(0, 6px, 0) scale(1.042, 1.045);
+  opacity: 1;
+}
+
+.stack-peek-2.rising-to-peek1 {
+  transition: transform 0.29s var(--ease-spring), opacity 0.26s ease;
+  transform: translate3d(0, 6px, 0) scale(1.043, 1.047);
+  opacity: 0.94;
 }
 
 .card-tone-0 {
@@ -565,10 +722,12 @@ html, body {
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  transition: transform 0.16s var(--ease-bounce), background-color 0.15s ease;
 }
 
 .wc-add-btn:active {
   background: rgba(255, 255, 255, 0.28);
+  transform: scale(0.88);
 }
 
 .wc-mid {
@@ -591,6 +750,12 @@ html, body {
   font-variant-numeric: tabular-nums;
 }
 
+.mask-pulse .wc-balance,
+.mask-pulse .tx-amt,
+.mask-pulse .spend-ratio {
+  animation: maskPulse 0.26s ease;
+}
+
 .wc-masked-num {
   font-size: 12px;
   letter-spacing: 0.13em;
@@ -607,34 +772,12 @@ html, body {
   margin-top: 4px;
 }
 
-.wc-meta-cols {
-  display: flex;
-  gap: 24px;
-}
+.wc-meta-cols { display: flex; gap: 24px; }
+.wc-meta-lbl { font-size: 10.5px; color: rgba(255, 255, 255, 0.48); line-height: 1.25; }
+.wc-meta-val { font-size: 13px; font-weight: 500; color: rgba(255, 255, 255, 0.94); }
 
-.wc-meta-lbl {
-  font-size: 10.5px;
-  color: rgba(255, 255, 255, 0.48);
-  line-height: 1.25;
-}
-
-.wc-meta-val {
-  font-size: 13px;
-  font-weight: 500;
-  color: rgba(255, 255, 255, 0.94);
-}
-
-.wc-emblem {
-  display: flex;
-  align-items: center;
-}
-
-.wc-circle {
-  width: 21px;
-  height: 21px;
-  border-radius: 50%;
-}
-
+.wc-emblem { display: flex; align-items: center; }
+.wc-circle { width: 21px; height: 21px; border-radius: 50%; }
 .wc-c1 { background: #EF4444; opacity: 0.92; }
 .wc-c2 { background: #F59E0B; margin-left: -8px; opacity: 0.9; }
 
@@ -651,11 +794,11 @@ html, body {
   border-radius: 999px;
   background: var(--border);
   cursor: pointer;
-  transition: width 0.2s ease, background 0.2s ease;
+  transition: width 0.28s var(--ease-spring), background-color 0.22s ease;
 }
 
 .c-dot.active {
-  width: 20px;
+  width: 22px;
   background: var(--text);
 }
 
@@ -674,9 +817,13 @@ html, body {
   color: var(--text);
   font-family: inherit;
   cursor: pointer;
+  transition: transform 0.16s var(--ease-bounce), background-color 0.18s ease;
 }
 
-.spend-bar-card:active { background: var(--surface-alt); }
+.spend-bar-card:active {
+  background: var(--surface-alt);
+  transform: scale(0.985);
+}
 
 .spend-bar-head {
   display: flex;
@@ -685,24 +832,9 @@ html, body {
   gap: 8px;
 }
 
-.spend-label {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-sec);
-}
-
-.spend-ratio {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-}
-
-.spend-ratio-muted {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text-muted);
-}
+.spend-label { font-size: 13px; font-weight: 500; color: var(--text-sec); }
+.spend-ratio { font-size: 14px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+.spend-ratio-muted { font-size: 12px; font-weight: 500; color: var(--text-muted); }
 
 .spend-track {
   position: relative;
@@ -727,7 +859,7 @@ html, body {
   background: linear-gradient(90deg, #10B981, #06B6D4, #3B82F6, #8B5CF6, #10B981);
   background-size: 260% 100%;
   animation: liveGradientFlow 6s linear infinite;
-  transition: width 0.35s ease;
+  transition: width 0.55s var(--ease-spring);
 }
 
 .spend-foot {
@@ -767,7 +899,10 @@ html, body {
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
+  transition: transform 0.16s var(--ease-bounce), background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
 }
+
+.filter-pill:active { transform: scale(0.93); }
 
 .filter-pill.active {
   background: var(--text);
@@ -801,6 +936,7 @@ html, body {
   padding: 28px 14px;
   font-size: 13px;
   line-height: 1.6;
+  animation: txRowIn 0.3s var(--ease-spring) both;
 }
 
 .cmd-card {
@@ -811,6 +947,7 @@ html, body {
   padding: 11px 13px;
   box-shadow: var(--shadow-sm);
   margin-bottom: 10px;
+  animation: cmdCardIn 0.3s var(--ease-spring) both;
 }
 
 .cmd-card-head {
@@ -820,11 +957,7 @@ html, body {
   margin-bottom: 6px;
 }
 
-.cmd-card-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--col-output);
-}
+.cmd-card-title { font-size: 13px; font-weight: 600; color: var(--col-output); }
 
 .cmd-card-close {
   background: transparent;
@@ -880,11 +1013,23 @@ html, body {
   gap: 12px;
   cursor: pointer;
   border-bottom: 1px solid var(--divider);
-  transition: background 0.12s ease;
+  transition: background-color 0.14s ease, transform 0.14s var(--ease-spring);
 }
 
 .tx-row:last-child { border-bottom: none; }
-.tx-row:active { background: var(--surface-alt); }
+
+.tx-row:active {
+  background: var(--surface-alt);
+  transform: scale(0.985);
+}
+
+.tx-row.anim-in {
+  animation: txRowIn 0.34s var(--ease-spring) both;
+}
+
+.tx-row.tx-just-added {
+  animation: txNewPop 0.55s var(--ease-spring) both;
+}
 
 .tx-icon {
   width: 38px;
@@ -967,6 +1112,7 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 7px;
+  transition: transform 0.25s var(--ease-spring), box-shadow 0.25s ease;
 }
 
 .past-date-bar {
@@ -977,6 +1123,8 @@ html, body {
   border: 1px solid var(--border);
   border-radius: 999px;
   padding: 4px 10px;
+  transform-origin: bottom center;
+  animation: pastBarSlide 0.24s var(--ease-spring) both;
 }
 
 .past-tag { font-size: 11px; font-weight: 600; color: var(--col-output); white-space: nowrap; }
@@ -1014,10 +1162,18 @@ html, body {
   justify-content: center;
   flex-shrink: 0;
   cursor: pointer;
+  transition: transform 0.16s var(--ease-bounce), background-color 0.2s ease, color 0.2s ease;
 }
 
+.dock-icon-btn:active { transform: scale(0.9); }
 .dock-icon-btn.active { background: var(--col-input); border-color: var(--col-input); color: #FFFFFF; }
-.dock-icon-btn.listening { background: var(--col-debit); border-color: var(--col-debit); color: #FFFFFF; }
+
+.dock-icon-btn.listening {
+  background: var(--col-debit);
+  border-color: var(--col-debit);
+  color: #FFFFFF;
+  animation: micPulse 1.3s ease infinite;
+}
 
 .cmd-input {
   flex: 1;
@@ -1031,6 +1187,7 @@ html, body {
   font-family: inherit;
   font-size: 14px;
   outline: none;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 
 .cmd-input:focus { border-color: var(--col-input); background: var(--surface); }
@@ -1047,41 +1204,78 @@ html, body {
   justify-content: center;
   flex-shrink: 0;
   cursor: pointer;
+  transition: transform 0.16s var(--ease-bounce), background-color 0.2s ease;
 }
 
-.send-pill-btn:active { transform: scale(0.94); }
+.send-pill-btn:active { transform: scale(0.88); }
 
-/* Modals */
+/* ==========================================================================
+   SMOOTH SLIDE-UP / SLIDE-DOWN BOTTOM SHEET MODALS
+   ========================================================================== */
 .modal-backdrop {
   position: fixed;
   inset: 0;
   z-index: 4000;
-  background: rgba(10, 12, 18, 0.56);
+  background: rgba(10, 12, 18, 0.52);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   display: flex;
   align-items: flex-end;
   justify-content: center;
+  opacity: 0;
+  transition: opacity 0.26s ease;
+}
+
+.modal-backdrop.open {
+  opacity: 1;
 }
 
 .modal-sheet {
+  position: relative;
   width: 100%;
   max-width: 480px;
   max-height: 86%;
   background: var(--surface);
-  border-radius: 22px 22px 0 0;
+  border-radius: 24px 24px 0 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   border-top: 1px solid var(--border);
+  box-shadow: 0 -12px 38px rgba(0, 0, 0, 0.24);
+  transform: translate3d(0, 100%, 0);
+  will-change: transform;
+  transition: transform 0.36s var(--ease-spring);
+}
+
+.modal-backdrop.open .modal-sheet {
+  transform: translate3d(0, 0, 0);
+}
+
+.modal-sheet.dragging {
+  transition: none !important;
+}
+
+/* Native Bottom-Sheet Grabber Handle */
+.modal-sheet::before {
+  content: "";
+  display: block;
+  width: 38px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border);
+  margin: 8px auto 0 auto;
+  flex-shrink: 0;
 }
 
 .modal-tall { max-height: 90%; }
 
 .modal-head {
-  padding: 15px 18px 12px 18px;
+  padding: 10px 18px 12px 18px;
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: space-between;
+  touch-action: none;
 }
 
 .modal-title { font-size: 16px; font-weight: 600; }
@@ -1097,7 +1291,10 @@ html, body {
   font-size: 20px;
   line-height: 1;
   cursor: pointer;
+  transition: transform 0.14s var(--ease-bounce);
 }
+
+.modal-close:active { transform: scale(0.88); }
 
 .modal-body {
   padding: 16px 18px;
@@ -1132,6 +1329,7 @@ html, body {
   font-family: inherit;
   font-size: 14px;
   outline: none;
+  transition: border-color 0.2s ease;
 }
 
 .text-field:focus { border-color: var(--col-input); }
@@ -1225,7 +1423,7 @@ html, body {
 .cat-row { display: flex; flex-direction: column; gap: 5px; }
 .cat-row-top { display: flex; justify-content: space-between; font-size: 13px; font-weight: 500; }
 .cat-bar-bg { height: 7px; background: var(--surface); border-radius: 999px; overflow: hidden; }
-.cat-bar-fill { height: 100%; border-radius: 999px; }
+.cat-bar-fill { height: 100%; border-radius: 999px; transition: width 0.5s var(--ease-spring); }
 
 .due-row {
   display: flex;
@@ -1238,12 +1436,14 @@ html, body {
   gap: 8px;
 }
 
-/* Toast */
+/* Smooth Spring Toast */
 .toast {
   position: fixed;
   bottom: calc(var(--nav-h) + 74px);
   left: 50%;
-  transform: translateX(-50%);
+  transform: translate3d(-50%, 16px, 0) scale(0.94);
+  opacity: 0;
+  pointer-events: none;
   z-index: 6000;
   background: #111318;
   color: #FFFFFF;
@@ -1254,6 +1454,12 @@ html, body {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
   max-width: 90%;
   text-align: center;
+  transition: transform 0.28s var(--ease-spring), opacity 0.22s ease;
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translate3d(-50%, 0, 0) scale(1);
 }
 
 body.dark .toast { background: #F3F4F6; color: #111318; }
